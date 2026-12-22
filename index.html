@@ -55,24 +55,31 @@ dialog::backdrop{background:rgba(0,0,0,.5)}.dl{padding:16px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}button.b.s.on{background:var(--pri);color:var(--pt)}
 #ts{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:20}
 </style>
+<style>
+#lg{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:16px}
+#lf{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;width:min(380px,100%);display:grid;gap:12px}
+#lf label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+body[data-role=viewer] :is([data-add],[data-am],[data-mv],[data-dm],[data-del],[data-ed],[data-dl],[data-sv],details.card,[data-t=adm]){display:none!important}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 </head>
 <body>
 <header>
-<div class="top"><div><h1>تجميع العهدة لكل سواق والسيارات</h1><div class="sub" id="rg"></div></div><button class="b s" id="rs">إعادة ضبط</button></div>
+<div class="top"><div><h1>تجميع العهدة لكل سواق والسيارات</h1><div class="sub" id="rg"></div></div><div style="display:flex;gap:8px;align-items:center"><span id="me" class="chip n"></span><button class="b s" id="rf">تحديث</button><button class="b s" id="rs">خروج</button></div></div>
 <nav id="nv"><button data-t="dash">لوحة التحكم</button><button data-t="drv">السواقين</button><button data-t="shp">الشحنات</button><button data-t="veh">السيارات والعملاء</button><button data-t="mv">العهد والمصروفات</button><button data-t="trk">مراكز التتبع</button><button data-t="acc">الحسابات</button><button data-t="adm">الإدارة</button></nav>
 </header>
 <main id="v"></main><dialog id="dg"></dialog><div id="ts" hidden></div>
+<div id="lg"><form id="lf"><h1>تجميع العهدة لكل سواق والسيارات</h1><p class="sub">سجّل الدخول باسم المستخدم وكلمة السر</p><label>اسم المستخدم<input id="lu" name="username" autocomplete="username" dir="auto" required></label><label>كلمة السر<input id="lp" name="password" type="password" autocomplete="current-password" required></label><button class="b" type="submit" id="lb2">دخول</button><p id="le" class="sub" style="color:var(--er);min-height:1.4em"></p></form></div>
 <script>
-const RAW=[["2026-10-31","رمل",1,"صلاح","4176/8532",1,65,325],["2026-10-31","رمل",2,"احمد بيومي","1216/9341",1,65,325],["2026-10-31","رمل",3,"إيهاب","1365/9814",1,62,325],["2026-10-31","رمل",4,"محمود نوفل","1619/9458",1,65,325],["2026-11-03","سن2",7,"احمد تمام","1216/9341",1,65,525],["2026-11-04","رمل",13,"محمد شوقي","8631/9256",1,65,335],["2026-11-04","رمل",14,"أبو الحسن","2179/3945",1,65,335],["2026-11-04","رمل",16,"أبو الروس","5879/6295",1,67.5,335],["2026-11-04","رمل",17,"مصطفى","8196/9112",1,63,335],["2026-11-04","سن1",6,"إيهاب","1365/9814",1,62,525],["2026-11-04","سن2",8,"علي الشربيني","1631/8532",1,65,525],["2026-11-04","سن2",9,"احمد تمام","1216/9341",1,65,525],["2026-11-05","رمل",15,"عماد","1365/9814",1,62,335],["2026-11-05","رمل",21,"أبو الحسن","2179/3945",1,65,335],["2026-11-05","رمل",23,"اللمبي","1619/9458",1,65,335],["2026-11-05","رمل",25,"خالد","1525/1723",1,66,335],["2026-11-05","رمل",27,"محمد شوقي","8631/9256",1,65,335],["2026-11-05","رمل",29,"أبو الروس","5879/6295",1,67.5,335],["2026-11-05","رمل",30,"إيهاب","1365/9814",1,62,335],["2026-11-05","رمل",32,"وليد","1216/9341",1,65,335],["2026-11-05","رمل",33,"مصطفى","8196/9112",1,63,335],["2026-11-05","سن1",20,"وليد","1216/9341",1,65,525],["2026-11-05","سن2",24,"علي الشربيني","1631/8532",1,65,525],["2026-11-06","رمل",34,"محمود نوفل","1619/9458",1,65,335],["2026-11-06","رمل",35,"خالد","2179/3945",1,65,335],["2026-11-06","رمل",36,"تامر","6525/8562",1,65,335],["2026-11-06","رمل",37,"علي الشربيني","1631/8532",1,65,335],["2026-11-06","رمل",38,"محمد شوقي","8631/9256",1,65,335],["2026-11-06","رمل",40,"وليد","1216/9341",1,65,335],["2026-11-06","رمل",41,"أبو الحسن","2179/3945",1,65,335],["2026-11-06","رمل",42,"عماد","1365/9814",1,62,335],["2026-11-06","رمل",43,"أبو الروس","5879/6295",1,67.5,335],["2026-11-06","رمل",44,"احمد تمام","6525/8562",1,65,335],["2026-11-06","رمل",45,"اللمبي","1619/9458",1,65,335],["2026-11-07","رمل",47,"خالد","1525/1723",1,66,335],["2026-11-07","رمل",49,"محمد توفيق","7535/7624",1,66,335],["2026-11-07","رمل",50,"وليد","1216/9341",1,65,335],["2026-11-07","رمل",51,"عماد","1365/9814",1,62,335],["2026-11-07","رمل",53,"أبو الحسن","2179/3945",1,65,335],["2026-11-07","رمل",56,"احمد تمام","6525/8562",1,65,335],["2026-11-07","رمل",57,"اللمبي","1619/9458",1,65,335],["2026-11-07","رمل",58,"خالد","1525/1723",1,66,335],["2026-11-07","رمل",59,"إيهاب","1356/9814",1,62,335],["2026-11-07","رمل",60,"أبو الروس","5879/6295",1,67.5,335],["2026-11-07","رمل",61,"محمد توفيق","7535/7624",1,66,335],["2026-11-07","رمل",64,"عطية","8631/9256",1,65,335],["2026-11-07","سن1",46,"أبو يوسف","8196/9112",1,63,525],["2026-11-07","سن1",52,"محمد شوقي","8631/9256",1,65,525],["2026-11-07","سن1",54,"علي الشربيني","1631/8532",1,65,525],["2026-11-08","رمل",70,"جمعه","2137/3945",1,65,335],["2026-11-08","رمل",72,"إيهاب","1365/9814",1,62,335],["2026-11-08","سن1",74,"احمد تمام","6525/8562",1,65,525],["2026-11-08","سن1",75,"أبو يوسف","8196/9112",1,63,525],["2026-11-08","سن2",73,"محمود نوفل","1619/9458",1,65,525],["2026-11-09","رمل",92,"عطية","8631/9256",1,65,335],["2026-11-09","رمل",93,"عبد الناصر","1216/9341",1,65,335],["2026-11-10","رمل",94,"مصطفى","8196/9112",1,63,335],["2026-11-10","رمل",95,"احمد صبري","6525/8562",1,65,335],["2026-11-10","رمل",96,"جمعه","2179/3945",1,65,335],["2026-11-10","رمل",97,"محمود نوفل","1619/9458",1,65,335],["2026-11-10","رمل",109,"عماد","1365/9814",1,62,335],["2026-11-10","رمل",110,"أبو الحسن","2179/3945",1,65,335],["2026-11-10","سن1",84,"عطية","8631/9256",1,65,525],["2026-11-10","سن1",103,"خالد","1525/1723",1,66,525],["2026-11-10","سن1",108,"محمد الدسوقي","7535/7624",1,66,525],["2026-11-10","سن2",101,"إيهاب","1365/9814",1,62,525],["2026-11-10","سن2",105,"خالد","1631/8532",1,65,525],["2026-11-10","سن2",106,"عطية","8631/9256",1,65,525],["2026-11-11","رمل",117,"خالد","1631/8532",1,65,335],["2026-11-11","رمل",118,"جمعه","2179/3945",1,66,335],["2026-11-11","رمل",119,"احمد ابوزيد","6525/8562",1,65,335],["2026-11-11","رمل",120,"محمد الدسوقي","7535/7624",1,65,335],["2026-11-11","رمل",121,"احمد تمام","1216/9341",1,65,335],["2026-11-11","سن1",116,"اسامة خيرى","1927/4814",1,63,525],["2026-11-12","رمل",124,"إيهاب","1365/9814",1,62,335],["2026-11-12","رمل",126,"محمود نوفل","8196/9112",1,65,335],["2026-11-12","رمل",129,"محمد شوقي","8631/9256",1,65,335],["2026-11-12","رمل",131,"أبو يوسف","8196/9112",1,63,335],["2026-11-12","رمل",132,"خالد","1525/1723",1,66,335],["2026-11-12","رمل",136,"محمود نوفل","1619/9458",1,65,335],["2026-11-12","رمل",139,"أبو الروس","5879/6295",1,67.5,335],["2026-11-13","رمل",141,"احمد تمام","1216/9341",1,65,335],["2026-11-13","رمل",148,"إيهاب","1365/9814",1,65,335],["2026-11-14","رمل",156,"خالد","1631/8532",1,65,335],["2026-11-14","رمل",157,"محمد شوقي","8631/9256",1,65,335],["2026-11-14","رمل",158,"تامر","2179/3945",1,65,335],["2026-11-14","سن1",154,"احمد صبري","6525/8562",1,65,525]];
+const RAW=[];
 const KEY='custody-app-v1',EX=['جاز','كسارة','إكرامية / ميزان','صيانة / كاوتش','مصاريف طريق','أخرى'];
 const CL=i=>i==='رمل'?'عميل الرمل (توريد رمل)':'عميل السن ('+i+')';
 const mk=(d,i,n,dr,c,t,u,p,cl)=>[d,cl||CL(i),i==='رمل'?'رمل':'سن',i,n,dr,c,t,u,p];
 function ens(s){const u=a=>[...new Set(a)];s.inp=s.inp||{};s.adv=s.adv||{};const m=s.m=s.m||{};m.dr=m.dr||u(s.ship.map(r=>r[5])).sort((a,b)=>a.localeCompare(b,'ar'));m.car=m.car||u(s.ship.map(r=>r[6])).sort();m.cl=m.cl||u(s.ship.map(r=>r[1]));m.ex=m.ex||EX.slice();s.led=s.led||[];return s}
 const fresh=()=>ens({ship:RAW.map(r=>mk(...r)),inp:{},adv:{}});
 let st,tab='dash',qd='',F={s:'',t:'',d:''};
-try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-st=st&&st.ship?ens(st):fresh();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+st=fresh();
+const save=()=>{};
 const $=s=>document.querySelector(s),n0=x=>Math.round(x).toLocaleString('en-US'),n1=x=>(+x).toLocaleString('en-US',{maximumFractionDigits:1}),M=x=>n0(x)+' ج.م',pl=c=>`<bdi>${c}</bdi>`,H=a=>a.map(h=>`<th>${h}`).join(''),o=x=>`<option>${x}`,sd=d=>d.slice(8)+'/'+d.slice(5,7),ar=(a,b)=>a.localeCompare(b,'ar');
 const q=r=>r[7]*r[8],cost=r=>q(r)*r[9];
 const KC=(a,s)=>a.map(([x,y])=>`<div class="k"><span>${x}</span><b${s?' class="sm"':''}>${y}</b></div>`).join('');
@@ -114,7 +121,7 @@ let AS='dr';
 const dc=i=>{const l=[...st.ship].reverse().find(r=>r[3]===i);return l?l[1]:st.m.cl[0]},cln=s=>s.replace(/[<>"&]/g,'').trim();
 function mlist(k){const L=st.m[k],un='استخدام',u=i=>(k==='ex'?Object.values(st.inp).filter(x=>x.e&&+x.e[i]).length:st.ship.filter(r=>r[CI[k]]===L[i]).length)+lu(k,L[i]).length;
  return `<div class="card"><h2>${AM[k][0]} (${L.length})</h2><div class="row" style="margin-bottom:12px"><label>${AM[k][1]}<input id="nm" dir="auto"></label><button class="b" data-am>إضافة</button></div><div class="tw"><table><thead><tr>${H(['الاسم','الاستخدام',''])}</tr></thead><tbody>${L.map((n,i)=>`<tr><td><input data-rn="${i}" dir="auto" value="${n}" style="width:260px"><td><span class="chip n">${u(i)} ${un}</span><td><button class="b s" data-dl="${i}">حذف</button></tr>`).join('')}</tbody></table></div></div>`}
-const adm=()=>`<div class="seg">${Object.keys(AM).concat('sh').map(k=>`<button class="b s${AS===k?' on':''}" data-as="${k}">${k==='sh'?'الحمولات':AM[k][0]}</button>`).join('')}</div>`+(AS==='sh'?shp():mlist(AS));
+const adm=()=>`<div class="seg">${Object.keys(AM).concat('sh',CU&&CU.role==='owner'?'us':[]).map(k=>`<button class="b s${AS===k?' on':''}" data-as="${k}">${k==='sh'?'الحمولات':k==='us'?'المستخدمون':AM[k][0]}</button>`).join('')}</div>`+(AS==='sh'?shp():AS==='us'?usersView():mlist(AS));
 function ren(i,nv){const k=AS,L=st.m[k],old=L[i],mv=o=>{if(o[old]!==undefined){o[nv]=o[old];delete o[old]}};nv=cln(nv);
  if(!nv||nv===old)return render();
  if(L.includes(nv)){toast('الاسم موجود بالفعل');return render()}
@@ -219,7 +226,7 @@ function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filt
  if(AA.v==='pl'){const sec=(g,t,s)=>`<tr style="font-weight:700"><td colspan="2">${t}</tr>`+R.filter(x=>GR[x.k[0]]===g).map(x=>`<tr><td>${an(x.k)}<td>${M(s*bl(x))}</tr>`).join(''),tot=(t,v)=>`<tr style="font-weight:700"><td>${t}<td>${M(v)}</tr>`;
   h=`<div class="card"><h2>قائمة الدخل</h2><div class="tw"><table><tbody>${sec('إيرادات','الإيرادات',-1)}${tot('إجمالي الإيرادات',Rv)}${sec('تكلفة البضاعة المباعة','تكلفة البضاعة المباعة (مصاريف السواقين)',1)}${tot('إجمالي تكلفة البضاعة المباعة',Ex)}${tot('مجمل الربح',Rv-Ex)}<tr><td>هامش مجمل الربح<td>${Rv?Math.round((Rv-Ex)/Rv*100):0}%</tr><tr><td>مصروفات تشغيلية أخرى (غير مسجلة)<td>${M(0)}</tr>${tot('صافي الربح',Rv-Ex)}</tbody></table></div></div>`}
  $('#av').innerHTML=h}
-function render(){document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]();if(tab==='shp'||tab==='adm'&&AS==='sh')sfill();if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();const d=st.ship.map(r=>r[0]).sort();$('#rg').textContent=`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · الإدخالات تُحفظ على هذا الجهاز`}
+function render(){document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]();if(tab==='shp'||tab==='adm'&&AS==='sh')sfill();if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();const d=st.ship.map(r=>r[0]).sort();$('#rg').textContent=`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · البيانات مشتركة ومحفوظة في قاعدة البيانات`}
 function add(){const g=i=>$('#a'+i).value,it=g(1),sr=Math.max(0,...st.ship.map(r=>r[4]))+1,l=[...st.ship].reverse().find(r=>r[3]===it),p=+g(6)||(l?l[9]:0);
  if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
  st.ship.push(mk(g(0),it,sr,g(2),g(3),+g(4),+g(5),p,g(7)));save();render();toast('أُضيفت الشحنة رقم '+sr)}
@@ -260,7 +267,114 @@ dg.onclick=e=>{const s=e.target.closest('[data-sv]');if(s)return saveS(+s.datase
 dg.onclose=render;
 $('#rs').onclick=e=>{const b=e.target;if(b.dataset.c){st=fresh();save();b.dataset.c='';b.textContent='إعادة ضبط';render();toast('أُعيدت البيانات الأصلية من الملف')}else{b.dataset.c=1;b.textContent='تأكيد المسح؟';setTimeout(()=>{b.dataset.c='';b.textContent='إعادة ضبط'},3500)}};
 v.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='nm')addM()};
-render();
+</script>
+<script>
+const SB_URL='https://glxujojoexpufkigxmrz.supabase.co',SB_KEY='sb_publishable_n9_no7a3kiWiR5BQIDzSAg_O_ji4ssb';
+let sb=null,CU=null,US=[],dtm={};
+const TB={dr:['drivers','name'],car:['vehicles','plate'],cl:['clients','name'],ex:['expense_items','name']};
+const errMsg=e=>{const m=(e&&e.message)||String(e);
+ if(/row-level security|permission denied|not allowed/i.test(m))return 'غير مسموح لصلاحيتك';
+ if(/username already exists/i.test(m))return 'اسم المستخدم موجود بالفعل';
+ if(/duplicate key|already exists/i.test(m))return 'الاسم أو الرقم موجود بالفعل';
+ if(/foreign key/i.test(m))return 'الاسم مرتبط ببيانات أخرى، عدّلها أو احذفها أولًا';
+ if(/used in custody/i.test(m))return 'الاسم مستخدم في حركات عهدة';
+ if(/last owner/i.test(m))return 'لا يمكن إزالة آخر مالك';
+ if(/delete yourself/i.test(m))return 'لا يمكنك حذف حسابك';
+ if(/invalid username/i.test(m))return 'اسم المستخدم غير صالح: حروف وأرقام ومسافة و _ . - حتى 40 حرفًا';
+ if(/password must be/i.test(m))return 'كلمة السر من 4 إلى 72 حرفًا';
+ return 'تعذّر الحفظ: '+m.slice(0,80)};
+const uemail=async u=>{const n=u.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '),h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n));return 'u_'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24)+'@users.driverwizard.invalid'};
+async function pg(t,c,o){let out=[],f=0;for(;;){const x=await sb.from(t).select(c).order(o).range(f,f+999);if(x.error)throw x.error;out=out.concat(x.data);if(x.data.length<1000)break;f+=1000}return out}
+async function loadAll(){
+ const [dr,car,cl,ex,sh,lg,op,oe,ad]=await Promise.all([pg('drivers','name','name'),pg('vehicles','plate','plate'),pg('clients','name','name'),pg('expense_items','name,sort_order','sort_order'),pg('shipments','id,serial,ship_date,client,item,kind,driver,vehicle,trips,cubic,price','serial'),pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item','id'),pg('driver_openings','*','driver'),pg('opening_expenses','*','driver'),pg('client_advances','*','client')]);
+ const s=fresh();
+ s.m={dr:dr.map(r=>r.name).sort(ar),car:car.map(r=>r.plate).sort(),cl:cl.map(r=>r.name).sort(ar),ex:ex.map(r=>r.name)};
+ s.ship=sh.map(r=>[r.ship_date,r.client,r.kind,r.item,r.serial,r.driver,r.vehicle,r.trips,+r.cubic,+r.price,r.id]);
+ s.led=lg.map(r=>r.kind==='c'?{id:r.id,d:r.entry_date,k:'c',dr:r.driver,a:+r.amount,t:r.note||'',s:r.source_type,n:r.source_name||'',g:r.charge,gn:r.charge_name||''}:{id:r.id,d:r.entry_date,k:'x',dr:r.driver,a:+r.amount,t:r.note||'',c:r.expense_item});
+ op.forEach(o=>{s.inp[o.driver]={d:+o.direct,a:+o.from_sand,b:+o.from_stone,o:+o.from_other,e:[]}});
+ oe.forEach(o=>{const x=s.inp[o.driver]||(s.inp[o.driver]={d:0,a:0,b:0,o:0,e:[]}),i=s.m.ex.indexOf(o.item);if(i>=0)x.e[i]=+o.amount});
+ ad.forEach(a=>{s.adv[a.client]=+a.amount});
+ st=s}
+async function loadUsers(){const x=await sb.from('team_members').select('username,role,created_at').order('created_at');US=x.error?[]:x.data}
+const reload=async()=>{if(!CU)return;try{await loadAll();if(CU.role==='owner')await loadUsers();render()}catch(e){toast(errMsg(e))}};
+async function run(fn,m){try{await fn();await reload();if(m)toast(m)}catch(e){console.error(e);toast(errMsg(e));render()}}
+function add(){const g=i=>$('#a'+i).value,it=g(1),l=[...st.ship].reverse().find(r=>r[3]===it),p=+g(6)||(l?l[9]:0);
+ if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
+ const sr=Math.max(0,...st.ship.map(r=>r[4]))+1;
+ run(async()=>{const x=await sb.from('shipments').insert({serial:sr,ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:p});if(x.error)throw x.error},'أُضيفت الشحنة رقم '+sr)}
+function saveS(i){const g=k=>$('#e'+k).value;
+ if(!g(0)||!(g(4)>0)||!(g(5)>0))return toast('أكمل التاريخ والنقلات والتكعيب');
+ const r=st.ship[i],it=g(1);
+ run(async()=>{const x=await sb.from('shipments').update({ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:+g(6)||0}).eq('id',r[10]);if(x.error)throw x.error;dg.close()},'تم حفظ التعديل')}
+function addM(){const k=AS,L=st.m[k],n=cln($('#nm').value);
+ if(!n)return toast('اكتب الاسم أولًا');
+ if(L.includes(n))return toast('الاسم موجود بالفعل');
+ const row={[TB[k][1]]:n};if(k==='ex')row.sort_order=L.length+1;
+ run(async()=>{const x=await sb.from(TB[k][0]).insert(row);if(x.error)throw x.error},'تمت الإضافة')}
+function ren(i,nv){const k=AS,L=st.m[k],old=L[i];nv=cln(nv);
+ if(!nv||nv===old)return render();
+ if(L.includes(nv)){toast('الاسم موجود بالفعل');return render()}
+ run(async()=>{const x=await sb.from(TB[k][0]).update({[TB[k][1]]:nv}).eq(TB[k][1],old);if(x.error)throw x.error},'تم حفظ الاسم الجديد في كل الشحنات والحسابات')}
+function delM(i){const k=AS,n=st.m[k][i];
+ run(async()=>{const x=await sb.from(TB[k][0]).delete().eq(TB[k][1],n);if(x.error)throw x.error},'تم الحذف')}
+function addMv(){const g=i=>$('#m'+i).value.trim(),k=g(1),a=+g(7);
+ if(!g(0)||!g(2)||!(a>0))return toast('أكمل التاريخ والسائق والمبلغ');
+ const e={entry_date:g(0),kind:k,driver:g(2),amount:a,note:cln(g(8))||null},nw=[];
+ if(k==='c'){const s=g(3),p=s==='cl'||s==='dr',n=cln(s==='ow'?'':p&&g(4)!=='__new'?g(4):g(5));
+  if(s!=='ow'&&!n)return toast('اكتب اسم الجهة');
+  if(s==='dr'&&n===e.driver)return toast('المصدر لا يمكن أن يكون نفس السائق');
+  const ch=s==='ow'?'ow':s==='ot'?'ot':g(10),cn=ch==='ot'?cln(s==='ot'?n:g(11)):'';
+  if(ch==='ot'&&!cn)return toast('اكتب اسم الحساب');
+  Object.assign(e,{source_type:s,source_name:s==='ow'?null:n,charge:ch,charge_name:ch==='ot'?cn:null});
+  if(s==='cl'&&!st.m.cl.includes(n))nw.push(['clients',{name:n}]);
+  if(s==='dr'&&!st.m.dr.includes(n))nw.push(['drivers',{name:n}])}
+ else{const c=cln(g(6)==='__new'?g(9):g(6));if(!c)return toast('اكتب اسم البند');e.expense_item=c;if(!st.m.ex.includes(c))nw.push(['expense_items',{name:c,sort_order:st.m.ex.length+1}])}
+ run(async()=>{for(const [t,row] of nw){const x=await sb.from(t).insert(row);if(x.error)throw x.error}const x=await sb.from('ledger').insert(e);if(x.error)throw x.error},'تم تسجيل الحركة')}
+async function saveOpen(n){const x=st.inp[n]||{};try{
+ let r=await sb.from('driver_openings').upsert({driver:n,direct:+x.d||0,from_sand:+x.a||0,from_stone:+x.b||0,from_other:+x.o||0});if(r.error)throw r.error;
+ r=await sb.from('opening_expenses').upsert(st.m.ex.map((it,i)=>({driver:n,item:it,amount:+(x.e||[])[i]||0})));if(r.error)throw r.error}catch(e){toast(errMsg(e))}}
+dg.oninput=e=>{const t=e.target,n=dg.dataset.n;if(!t.dataset.k)return;const x=st.inp[n]||(st.inp[n]={}),val=+t.value||0;
+ if(t.dataset.i!=null)(x.e=x.e||[])[+t.dataset.i]=val;else x[t.dataset.k]=val;
+ $('#sm').innerHTML=sm(n);clearTimeout(dtm[n]);dtm[n]=setTimeout(()=>{delete dtm[n];saveOpen(n)},700)};
+dg.onclose=()=>{Object.keys(dtm).forEach(n=>{clearTimeout(dtm[n]);saveOpen(n)});dtm={};render()};
+function usersView(){return `<div class="card"><h2>المستخدمون (${US.length})</h2><div class="row" style="margin-bottom:12px"><label>اسم المستخدم<input id="un" dir="auto" autocomplete="off"></label><label>كلمة السر<input id="up" autocomplete="off"></label><label>الدور<select id="ur"><option value="editor">editor (يضيف ويعدّل)<option value="viewer">viewer (قراءة فقط)<option value="owner">owner (مدير)</select></label><button class="b" data-uadd>إضافة</button></div><div class="tw"><table><thead><tr>${H(['المستخدم','الدور','كلمة سر جديدة',''])}</tr></thead><tbody>${US.map(u=>`<tr><td><b>${u.username}</b><td><select data-urole="${u.username}">${['owner','editor','viewer'].map(r=>`<option${r===u.role?' selected':''}>${r}`).join('')}</select><td><input placeholder="كلمة سر جديدة" style="width:140px" autocomplete="off"> <button class="b s" data-upwsave="${u.username}">حفظ</button><td><button class="b s" data-udel="${u.username}">حذف</button></tr>`).join('')}</tbody></table></div><p class="sub">كلمة السر من 4 أحرف على الأقل، ويُفضّل 6 فأكثر. اسم المستخدم: حروف وأرقام ومسافة و _ . -</p></div>`}
+const oldClick=v.onclick,oldChange=v.onchange;
+v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-dm]'),ua=t.closest('[data-uadd]'),up=t.closest('[data-upwsave]'),ud=t.closest('[data-udel]');
+ if(del){if(del.dataset.c)return run(async()=>{const x=await sb.from('shipments').delete().eq('id',st.ship[+del.dataset.del][10]);if(x.error)throw x.error},'تم الحذف');del.dataset.c=1;del.textContent='تأكيد';del.classList.add('r');return}
+ if(dm){if(dm.dataset.c)return run(async()=>{const x=await sb.from('ledger').delete().eq('id',st.led[+dm.dataset.dm].id);if(x.error)throw x.error},'تم الحذف');dm.dataset.c=1;dm.textContent='تأكيد';dm.classList.add('r');return}
+ if(ua){const u=cln($('#un').value),p=$('#up').value,r=$('#ur').value;if(!u||p.length<4)return toast('اكتب الاسم وكلمة سر من 4 أحرف على الأقل');
+  return run(async()=>{const x=await sb.rpc('app_create_user',{p_username:u,p_password:p,p_role:r});if(x.error)throw x.error},'تمت إضافة المستخدم')}
+ if(up){const p=up.parentNode.querySelector('input').value;if(p.length<4)return toast('كلمة السر 4 أحرف على الأقل');
+  return run(async()=>{const x=await sb.rpc('app_set_password',{p_username:up.dataset.upwsave,p_password:p});if(x.error)throw x.error},'تم تغيير كلمة السر')}
+ if(ud){if(ud.dataset.c)return run(async()=>{const x=await sb.rpc('app_delete_user',{p_username:ud.dataset.udel});if(x.error)throw x.error},'تم حذف المستخدم');ud.dataset.c=1;ud.textContent='تأكيد';ud.classList.add('r');return}
+ return oldClick(e)};
+v.onchange=e=>{const t=e.target;
+ if(t.dataset.adv!=null){const c=t.dataset.adv,a=+t.value||0;st.adv[c]=a;$('#cl').innerHTML=clrows();
+  sb.from('client_advances').upsert({client:c,amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
+ if(t.dataset.urole){const u=t.dataset.urole,r=t.value;return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',u);if(x.error)throw x.error},'تم تغيير الدور')}
+ return oldChange(e)};
+function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
+async function enter(){
+ const u=await sb.auth.getUser();if(!u.data||!u.data.user)return showLogin();
+ const r=await sb.from('team_members').select('username,role').eq('email',u.data.user.email).maybeSingle();
+ if(r.error||!r.data){await sb.auth.signOut();return showLogin('هذا الحساب غير مضاف إلى الفريق')}
+ CU=r.data;document.body.dataset.role=CU.role;
+ try{await loadAll();if(CU.role==='owner')await loadUsers()}catch(e){toast(errMsg(e))}
+ $('#lg').hidden=true;$('#me').textContent=CU.username+' · '+CU.role;render()}
+$('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb2');b.disabled=true;$('#le').textContent='';
+ try{const x=await sb.auth.signInWithPassword({email:await uemail($('#lu').value),password:$('#lp').value});if(x.error)throw x.error;await enter()}
+ catch(err){$('#le').textContent=(err&&(err.status===400||/invalid login/i.test(err.message||'')))?'اسم المستخدم أو كلمة السر غير صحيحة':'تعذّر الاتصال، حاول مرة أخرى'}
+ b.disabled=false};
+$('#rs').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}st=fresh();showLogin()};
+$('#rf').onclick=reload;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.open)reload()});
+(async()=>{
+ if(typeof supabase==='undefined')return showLogin('تعذّر تحميل مكتبة Supabase، تحقق من الاتصال');
+ if(SB_KEY.startsWith('PASTE'))return showLogin('لم يُضبط مفتاح Supabase العام داخل الملف بعد');
+ sb=supabase.createClient(SB_URL,SB_KEY);
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&CU)showLogin()});
+ const s=await sb.auth.getSession();
+ if(s.data&&s.data.session)enter().catch(e=>showLogin(errMsg(e)));else showLogin()})();
 </script>
 </body>
 </html>
