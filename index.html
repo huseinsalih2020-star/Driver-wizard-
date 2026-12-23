@@ -62,10 +62,44 @@ dialog::backdrop{background:rgba(0,0,0,.5)}.dl{padding:16px}
 body[data-role=viewer] :is([data-add],[data-am],[data-mv],[data-dm],[data-del],[data-ed],[data-dl],[data-sv],details.card,[data-t=adm]){display:none!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+
+<style>
+/* Professional UI refresh */
+:root{--bg:#f4f6f8;--sf:#fff;--ink:#17252d;--mut:#667783;--ln:#e1e7eb;--pri:#126b70;--pt:#fff;--sand:#d5a84e;--stone:#45616b}
+body{font-size:14px;line-height:1.65;background:var(--bg)}
+header{box-shadow:0 3px 14px rgba(20,40,50,.06)}
+.top{max-width:1240px;margin:auto;padding:14px 20px 8px}
+h1{font-size:19px;letter-spacing:-.2px}
+nav{max-width:1240px;margin:auto;scrollbar-width:thin}
+nav button{padding:11px 13px;font-size:13px}
+main{max-width:1240px;padding:20px}
+.k,.card{border-radius:14px;box-shadow:0 3px 14px rgba(20,40,50,.035)}
+.k{padding:15px 16px;min-height:86px}
+.k b{font-size:23px;color:var(--pri);margin-top:3px}
+.card{padding:18px;margin-top:14px}
+.card h2{font-size:15px;font-weight:700}
+button.b{transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+button.b:hover{filter:brightness(1.05);box-shadow:0 3px 9px rgba(18,107,112,.12)}
+button.b:active{transform:translateY(1px)}
+input,select{min-height:38px}
+.row{gap:10px}
+.row label{gap:5px;font-weight:500}
+table{font-size:12.5px}
+th{background:var(--bg);font-weight:700}
+th,td{padding:10px 11px}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--bg) 48%,transparent)}
+#lf{box-shadow:0 18px 60px rgba(10,30,40,.12);border-radius:18px;padding:28px}
+#lf h1{font-size:20px}
+#lf input{width:100%;min-height:44px}
+#lf button{min-height:44px}
+#ts{box-shadow:0 8px 30px rgba(0,0,0,.2);max-width:min(92vw,520px);text-align:center}
+@media(max-width:640px){main{padding:12px}.top{padding:10px 12px 6px;gap:6px}.top>div:last-child{gap:4px!important}.top .b{padding:6px 8px;font-size:12px}h1{font-size:16px}nav{padding:0 6px}nav button{padding:9px 11px;font-size:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.two{grid-template-columns:1fr}.k{padding:11px;min-height:76px}.k b{font-size:19px}.card{padding:13px}.row label{flex:1 1 135px}.row input,.row select{width:100%;min-width:0}}
+@media print{header,#lg,#ts,button,.row{display:none!important}body{background:white;color:black}main{max-width:none;padding:0}.card,.k{box-shadow:none;break-inside:avoid}}
+</style>
 </head>
 <body>
 <header>
-<div class="top"><div><h1>تجميع العهدة لكل سواق والسيارات</h1><div class="sub" id="rg"></div></div><div style="display:flex;gap:8px;align-items:center"><span id="me" class="chip n"></span><button class="b s" id="rf">تحديث</button><button class="b s" id="rs">خروج</button></div></div>
+<div class="top"><div><h1>تجميع العهدة لكل سواق والسيارات</h1><div class="sub" id="rg"></div></div><div style="display:flex;gap:8px;align-items:center"><span id="me" class="chip n"></span><button class="b s" id="rf" title="تحديث البيانات">↻ تحديث</button><button class="b s" id="exportBtn" title="تصدير البيانات">⇩ تصدير</button><button class="b s" id="themeBtn" title="تغيير المظهر" aria-label="تغيير المظهر">◐</button><button class="b s" id="rs">خروج</button></div></div>
 <nav id="nv"><button data-t="dash">لوحة التحكم</button><button data-t="drv">السواقين</button><button data-t="shp">الشحنات</button><button data-t="veh">السيارات والعملاء</button><button data-t="mv">العهد والمصروفات</button><button data-t="trk">مراكز التتبع</button><button data-t="acc">الحسابات</button><button data-t="adm">الإدارة</button></nav>
 </header>
 <main id="v"></main><dialog id="dg"></dialog><div id="ts" hidden></div>
@@ -226,7 +260,7 @@ function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filt
  if(AA.v==='pl'){const sec=(g,t,s)=>`<tr style="font-weight:700"><td colspan="2">${t}</tr>`+R.filter(x=>GR[x.k[0]]===g).map(x=>`<tr><td>${an(x.k)}<td>${M(s*bl(x))}</tr>`).join(''),tot=(t,v)=>`<tr style="font-weight:700"><td>${t}<td>${M(v)}</tr>`;
   h=`<div class="card"><h2>قائمة الدخل</h2><div class="tw"><table><tbody>${sec('إيرادات','الإيرادات',-1)}${tot('إجمالي الإيرادات',Rv)}${sec('تكلفة البضاعة المباعة','تكلفة البضاعة المباعة (مصاريف السواقين)',1)}${tot('إجمالي تكلفة البضاعة المباعة',Ex)}${tot('مجمل الربح',Rv-Ex)}<tr><td>هامش مجمل الربح<td>${Rv?Math.round((Rv-Ex)/Rv*100):0}%</tr><tr><td>مصروفات تشغيلية أخرى (غير مسجلة)<td>${M(0)}</tr>${tot('صافي الربح',Rv-Ex)}</tbody></table></div></div>`}
  $('#av').innerHTML=h}
-function render(){document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]();if(tab==='shp'||tab==='adm'&&AS==='sh')sfill();if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();const d=st.ship.map(r=>r[0]).sort();$('#rg').textContent=`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · البيانات مشتركة ومحفوظة في قاعدة البيانات`}
+function render(){document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]();if(tab==='shp'||tab==='adm'&&AS==='sh')sfill();if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();const d=st.ship.map(r=>r[0]).filter(Boolean).sort();$('#rg').textContent=d.length?`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · البيانات متزامنة مع قاعدة البيانات`:'لا توجد شحنات مسجلة حتى الآن · البيانات متزامنة مع قاعدة البيانات'}
 function add(){const g=i=>$('#a'+i).value,it=g(1),sr=Math.max(0,...st.ship.map(r=>r[4]))+1,l=[...st.ship].reverse().find(r=>r[3]===it),p=+g(6)||(l?l[9]:0);
  if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
  st.ship.push(mk(g(0),it,sr,g(2),g(3),+g(4),+g(5),p,g(7)));save();render();toast('أُضيفت الشحنة رقم '+sr)}
@@ -375,6 +409,28 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&CU)showLogin()});
  const s=await sb.auth.getSession();
  if(s.data&&s.data.session)enter().catch(e=>showLogin(errMsg(e)));else showLogin()})();
+</script>
+
+<script>
+(()=>{
+ const $=s=>document.querySelector(s);
+ const savedTheme=localStorage.getItem('custody-theme');
+ if(savedTheme==='dark'||savedTheme==='light')document.documentElement.dataset.theme=savedTheme;
+ const syncTheme=()=>{const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);$('#themeBtn').textContent=dark?'☀':'◐';$('#themeBtn').title=dark?'الوضع الفاتح':'الوضع الداكن'};
+ syncTheme();
+ $('#themeBtn').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'light':'dark';localStorage.setItem('custody-theme',dark?'light':'dark');syncTheme()});
+ const csvCell=v=>{let x=String(v??'');if(/^[=+@\-\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+ const download=(name,rows)=>{const data='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
+ $('#exportBtn').addEventListener('click',()=>{
+  if(!window.CU){return;}
+  const d=window.st;
+  if(!d||!d.ship){return;}
+  download('shipments.csv',[['التاريخ','العميل','الصنف','رقم الشحنة','السائق','السيارة','عدد النقلات','التكعيب','السعر'],...d.ship.map(r=>[r[0],r[1],r[3],r[4],r[5],r[6],r[7],r[8],r[9]])]);
+  download('custody-ledger.csv',[['التاريخ','النوع','السائق','المبلغ','المصدر','الجهة','بند المصروف','ملاحظات'],...d.led.map(r=>[r.d,r.k==='c'?'عهدة':'مصروف',r.dr,r.a,r.s||'',r.n||r.gn||'',r.c||'',r.t||''])]);
+  if(typeof toast==='function')toast('تم تجهيز ملفي الشحنات والحركات للتصدير');
+ });
+})();
+Object.defineProperty(window,'st',{get:()=>st});Object.defineProperty(window,'CU',{get:()=>CU});
 </script>
 </body>
 </html>
