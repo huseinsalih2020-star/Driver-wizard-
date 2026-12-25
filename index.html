@@ -97,6 +97,7 @@ body[data-role=viewer] :is([data-add],[data-am],[data-mv],[data-dm],[data-del],[
     <button class="b s" id="pr" title="طباعة الصفحة">طباعة</button>
     <span id="me" class="chip n"></span>
     <button class="b s" id="rf">تحديث</button>
+    <button class="b s" id="cpb">كلمة السر</button>
     <button class="b s" id="rs">خروج</button>
   </div>
 </div>
@@ -137,9 +138,10 @@ function ens(s){const u=a=>[...new Set(a)];s.inp=s.inp||{};s.adv=s.adv||{};const
 const fresh=()=>ens({ship:RAW.map(r=>mk(...r)),inp:{},adv:{}});
 let st=fresh(),tab='dash',qd='',F={s:'',t:'',d:'',pg:1,sort:'serial',dir:-1},DF={f:'',e:''},DS={sort:'t',dir:-1},DQ='',SEL=new Set(),lastSync=null,ADD={},XT=null,XA=null;
 const PAGE_SIZE=50,METHODS=['نقدي','تحويل بنكي','إنستاباي / محفظة','شيك'];
-let PAY={},PF='';
+let PAY={},PF='',HV=false;
 const save=()=>{};
 const $=s=>document.querySelector(s),n0=x=>Math.round(x).toLocaleString('en-US'),n1=x=>(+x).toLocaleString('en-US',{maximumFractionDigits:1}),M=x=>n0(x)+' ج.م',M2=x=>(+x).toLocaleString('en-US',{maximumFractionDigits:2})+' ج.م',pl=c=>`<bdi>${c}</bdi>`,H=a=>a.map(h=>`<th>${h}`).join(''),o=x=>`<option>${x}`,sd=d=>d?d.slice(8)+'/'+d.slice(5,7):'',today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},back=(end,g)=>g&&end?new Date(+new Date(end)-(g-1)*864e5).toISOString().slice(0,10):'',ar=(a,b)=>a.localeCompare(b,'ar');
+const NM=v=>String(v).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
 const q=r=>r[7]*r[8],cost=r=>q(r)*r[9];
 const KC=(a,s)=>a.map(([x,y])=>`<div class="k"><span>${x}</span><b${s?' class="sm"':''}>${y}</b></div>`).join('');
 function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
@@ -192,7 +194,7 @@ function xlsx(file,sheets){
 /* محتوى كل ورقة */
 const XS={
  sh:list=>({name:'الشحنات',cols:[['رقم','i'],['التاريخ','d'],['العميل','t'],['الصنف','t'],['السيارة','t'],['السائق','t'],['النقلات','n'],['التكعيب م³','n'],['إجمالي م³','n'],['سعر المتر','n'],['التكلفة','n']],rows:list.map(r=>[r[4],r[0],r[1],r[3],r[6],r[5],r[7],r[8],q(r),r[9],cost(r)]),sum:[6,8,10]}),
- lg:list=>({name:'العهد والمصروفات',cols:[['التاريخ','d'],['النوع','t'],['السائق','t'],['عهدة','n'],['مصروف','n'],['البند','t'],['مصدر العهدة','t'],['اسم الجهة','t'],['تُخصم من','t'],['ملاحظة','t']],rows:[...list].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).map(r=>{const c=r.k==='c';return[r.d,c?'عهدة':'مصروف',r.dr,c?r.a:'',c?'':r.a,r.c||'',c?SN[r.s]:'',r.n||'',!c?'':r.g==='s'?'حساب الجهة':r.g==='ow'?'صاحب العمل':r.gn,r.t]}),sum:[3,4]}),
+ lg:list=>({name:'العهد والمصروفات',cols:[['التاريخ','d'],['النوع','t'],['السائق','t'],['عهدة','n'],['مصروف','n'],['البند','t'],['مصدر العهدة','t'],['اسم الجهة','t'],['تُخصم من','t'],['ملاحظة','t'],['السيارة','t']],rows:[...list].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).map(r=>{const c=r.k==='c';return[r.d,c?'عهدة':'مصروف',r.dr,c?r.a:'',c?'':r.a,r.c||'',c?SN[r.s]:'',r.n||'',!c?'':r.g==='s'?'حساب الجهة':r.g==='ow'?'صاحب العمل':r.gn,r.t,r.v||'']}),sum:[3,4]}),
  op:()=>({name:'أرصدة افتتاحية',cols:[['السائق','t'],['عهدة مباشرة','n'],['من عميل الرمل','n'],['من عميل السن','n'],['من عملاء آخرين','n'],...st.m.ex.map(e=>['مصروف '+O(e),'n'])],rows:Object.entries(st.inp).map(([n,x])=>[n,+x.d||0,+x.a||0,+x.b||0,+x.o||0,...st.m.ex.map((_,i)=>+(x.e||[])[i]||0)])}),
  dr:list=>({name:'السواقين',cols:[['السائق','t'],['السيارات','t'],['النقلات','n'],['تكلفة الشحنات','n'],['العهدة','n'],['المصروف','n'],['المتبقي','n'],['تجاوز العهدة','n'],['الحالة','t']],rows:list.map(g=>{const f=fin(g.n);return[g.n,[...g.cars].map(O).join('، '),g.t,g.c,f.cu,f.e,f.rem,f.ov,stat(f)[0]]}),sum:[2,3,4,5,6,7]}),
  car:()=>({name:'السيارات',cols:[['السيارة','t'],['السائقون','t'],['أيام التشغيل','n'],['حمولات رمل','n'],['حمولات سن','n'],['الأمتار م³','n'],['تكلفة الشحنات','n']],rows:grp(6).map(g=>[g.n,[...g.drv].map(O).join('، '),g.days.size,g.sa,g.sn,g.q,g.c]),sum:[3,4,5,6]}),
@@ -219,6 +221,13 @@ function cert(n){const f=fin(n),x=st.inp[n]||{},L=st.led.filter(r=>r.dr===n),ex=
 <p>أقر أنا السائق المذكور أعلاه بصحة البيانات الموضحة في هذا الإقرار.</p><div class="sigs"><div>توقيع السائق<br><br>..............................</div><div>توقيع المسؤول<br><br>..............................</div></div></div>`;
  document.body.classList.add('pc');window.print()}
 function qc(){const g=grp(5).find(x=>x.n===qd),f=fin(qd);if(!g)return'';return KC([['السيارات',[...g.cars].map(pl).join('، ')],['الحمولات',g.t],['تكلفة الشحنات',M(g.c)],['العهدة',M(f.cu)],['المصروف',M(f.e)],['المتبقي',M(f.rem)],['الحالة',chip(f)]],1)}
+const pm=k=>{const[y,n]=k.split('-').map(Number);return n>1?y+'-'+String(n-1).padStart(2,'0'):(y-1)+'-12'};
+function monthly(T){const m={},G=k=>m[k]||(m[k]={n:0,q:0,c:0,p:0});
+ T.forEach(r=>{const g=G(r[0].slice(0,7));g.n+=r[7];g.q+=q(r);g.c+=cost(r)});
+ st.pay.forEach(r=>{if(r.d&&(!DF.f||r.d>=DF.f)&&(!DF.e||r.d<=DF.e))G(r.d.slice(0,7)).p+=+r.a||0});
+ const ks=Object.keys(m).sort().reverse();if(!ks.length)return'';
+ const ch=(a,b)=>b?`<span class="chip ${a>=b?'g':'r'}"><bdi>${a>=b?'+':''}${Math.round((a-b)/b*100)}%</bdi></span>`:'—';
+ return `<div class="card"><h2>الملخص الشهري</h2><div class="tw"><table><thead><tr>${H(['الشهر','الحمولات','م³','قيمة الشحنات','التغير عن الشهر السابق','التحصيلات المباشرة'])}</tr></thead><tbody>${ks.map((k,i)=>`<tr><td><bdi>${k}</bdi><td>${n0(m[k].n)}<td>${n1(m[k].q)}<td>${M(m[k].c)}<td>${ch(m[k].c,m[pm(k)]&&m[pm(k)].c)}<td>${M(m[k].p)}`).join('')}</tbody></table></div><p class="sub">الشهر الحالي قد يكون غير مكتمل.</p></div>`}
 function dash(){
  const T=st.ship.filter(r=>(!DF.f||r[0]>=DF.f)&&(!DF.e||r[0]<=DF.e)),on=DF.f||DF.e,D=grp(5,T).filter(g=>!on||g.t),sf=f=>st.m.dr.reduce((a,n)=>a+fin(n)[f],0),cu=sf('cu'),dd=sf('dd'),ov=sf('ov');
  if(!D.some(g=>g.n===qd))qd=D.length?D[0].n:'';
@@ -229,6 +238,7 @@ function dash(){
  const top=D.slice(0,8);
  return `<div class="card no-print" style="margin:0 0 12px"><div class="row"><label>من تاريخ<input type="date" id="dff" value="${DF.f}"></label><label>إلى تاريخ<input type="date" id="dfe" value="${DF.e}"></label><button class="b s" data-dfr="7">آخر 7 أيام</button><button class="b s" data-dfr="30">آخر 30 يوم</button><button class="b s" data-dfr="0">كل الفترة</button>${XB('all','تصدير كل البيانات Excel')}</div>${on?'<p class="sub">الفلتر يخص الشحنات فقط؛ أرقام العهد ومستحقات العملاء إجمالية لكل الفترة.</p>':''}</div><div class="grid">${KC(K)}</div>${cu||ov?'':'<div class="card note">لم تُسجَّل عهد أو مصروفات بعد. افتح سائقًا من تبويب السواقين وأدخل العهدة وبنود المصروف لتظهر الأرصدة هنا.</div>'}
 <div class="card"><div class="row" style="justify-content:space-between"><h2>حمولات كل يوم (${ks.length} يوم)</h2><div><span class="chip" style="background:var(--sand);color:var(--bg)">رمل</span> <span class="chip" style="background:var(--stone);color:var(--bg)">سن</span></div></div><div class="cols">${cols||'<p class="sub">لا توجد شحنات في هذه الفترة</p>'}</div></div>
+${monthly(T)}
 <div class="two"><div class="card"><h2>الاستعلام الفوري عن سائق</h2><div class="row"><select id="qd">${D.map(g=>`<option${g.n===qd?' selected':''}>${g.n}`).join('')}</select><button class="b" data-open>فتح صفحة السائق</button><button class="b s" data-trkq>مركز التتبع</button></div><div class="grid" id="qr" style="margin-top:12px">${qc()}</div></div>
 <div class="card"><h2>أعلى السواقين في الحمولات</h2>${top.map(g=>`<div class="rk"><span>${g.n}</span><div class="bar"><i style="width:${g.t/(top[0].t||1)*100}%"></i></div><b>${g.t}</b></div>`).join('')}</div></div>`}
 function dlist(s){const k=DS.sort,d=DS.dir,v=x=>k==='n'?x.g.n:['cu','e','rem','p'].includes(k)?x.f[k]:x.g[k];
@@ -237,7 +247,7 @@ function drows(s){return dlist(s).map(({g,f})=>`<tr class="c" data-d="${g.n}"><t
 const TH=(a,cur,dir,attr)=>a.map(([k,l])=>k?`<th class="sort" ${attr}="${k}">${l}${cur===k?(dir>0?' ▲':' ▼'):''}`:`<th>${l}`).join('');
 const drv=()=>`<div class="card"><div class="row" style="justify-content:space-between"><label>بحث<input id="ds" placeholder="اسم السائق أو السيارة" value="${DQ}"></label>${XB('drv')}</div><p class="sub">اضغط على صف السائق لإدخال العهدة والمصروفات أو طباعة إقرار تصفية العهدة. اضغط على عنوان العمود للترتيب.</p><div class="tw"><table><thead><tr>${TH([['n','السائق'],['','السيارات'],['t','حمولات'],['c','تكلفة الشحنات'],['cu','العهدة'],['e','المصروف'],['rem','المتبقي'],['p','الاستهلاك'],['','الحالة']],DS.sort,DS.dir,'data-dsort')}</tr></thead><tbody id="tb">${drows(DQ)}</tbody></table></div></div>`;
 function filteredShips(){const k=F.sort,d=F.dir,i={date:0,client:1,serial:4,driver:5,car:6,trips:7,price:9}[k],v=r=>k==='cost'?cost(r):k==='q'?q(r):r[i];
- return st.ship.map((r,i)=>[r,i]).filter(([r])=>(!F.t||r[2]===F.t)&&(!F.d||r[5]===F.d)&&(!F.s||r.slice(0,10).join(' ').includes(F.s))).sort(([a],[b])=>{const x=v(a),y=v(b);return d*(typeof x==='string'?ar(x,y):x-y)})}
+ return st.ship.map((r,i)=>[r,i]).filter(([r])=>(!F.t||r[2]===F.t)&&(!F.d||r[5]===F.d)&&(!F.f||r[0]>=F.f)&&(!F.e||r[0]<=F.e)&&(!F.s||NM(r.slice(0,10).join(' ')).includes(NM(F.s)))).sort(([a],[b])=>{const x=v(a),y=v(b);return d*(typeof x==='string'?ar(x,y):x-y)})}
 function sfill(){const all=filteredShips(),pages=Math.max(1,Math.ceil(all.length/PAGE_SIZE));F.pg=Math.min(pages,Math.max(1,F.pg));
  const ids=new Set(st.ship.map(r=>r[10]));SEL.forEach(x=>ids.has(x)||SEL.delete(x));
  let L=0,Q=0,C=0;all.forEach(([r])=>{L+=r[7];Q+=q(r);C+=cost(r)});
@@ -250,7 +260,7 @@ function sfill(){const all=filteredShips(),pages=Math.max(1,Math.ceil(all.length
 function shp(){const dr=grp(5).map(g=>g.n).sort(ar),cs=grp(6).map(g=>g.n).sort(),last=st.ship.reduce((m,r)=>r[0]>m?r[0]:m,'');
 const opts=(a,c)=>a.map(x=>`<option${x===c?' selected':''}>${x}`).join('');
 return `<details class="card" id="ad"${ADD.open?' open':''}><summary><b>إضافة شحنة جديدة</b></summary><div class="row" style="margin-top:12px"><label>التاريخ<input type="date" id="a0" value="${ADD.a0||last}"></label><label>الصنف<select id="a1">${opts(['رمل','سن1','سن2'],ADD.a1)}</select></label><label>العميل<select id="a7">${opts(st.m.cl,ADD.a7||dc(ADD.a1||'رمل'))}</select></label><label>السائق<select id="a2">${opts(dr,ADD.a2)}</select></label><label>السيارة<select id="a3">${opts(cs,ADD.a3)}</select></label><label>عدد النقلات<input type="number" id="a4" value="${ADD.a4||1}" min="1"></label><label>التكعيب م³<input type="number" id="a5" value="${ADD.a5||65}" step="any"></label><label>سعر المتر<input type="number" id="a6" step="any" value="${ADD.a6||''}"></label><button class="b" data-add>إضافة</button></div><p class="sub" id="ph"></p></details>
-<div class="card"><div class="row"><label>بحث<input id="fs" placeholder="سائق أو سيارة أو عميل" value="${F.s}"></label><label>النوع<select id="ft"><option value="">الكل<option${F.t==='رمل'?' selected':''}>رمل<option${F.t==='سن'?' selected':''}>سن</select></label><label>السائق<select id="fd"><option value="">الكل${dr.map(x=>`<option${F.d===x?' selected':''}>${x}`).join('')}</select></label></div><div class="row no-print" style="margin-top:10px">${XB('shp')}<button class="b r" id="bk" data-bulk hidden>حذف المحدد</button></div><p class="sub" id="sx"></p><div class="tw"><table><thead><tr><th class="no-print"><input type="checkbox" id="sa" data-selall aria-label="تحديد كل الصفحة">${TH([['serial','رقم'],['date','التاريخ'],['client','العميل'],['car','السيارة'],['driver','السائق'],['trips','حمولات'],['q','م³'],['price','سعر المتر'],['cost','التكلفة']],F.sort,F.dir,'data-ssort')}<th class="no-print"></tr></thead><tbody id="tb"></tbody></table></div><div class="pgn" id="pgn"></div></div>`}
+<div class="card"><div class="row"><label>بحث<input id="fs" placeholder="سائق أو سيارة أو عميل" value="${F.s.replace(/"/g,'&quot;')}"></label><label>من تاريخ<input type="date" id="ff" value="${F.f||''}"></label><label>إلى تاريخ<input type="date" id="fe" value="${F.e||''}"></label><label>النوع<select id="ft"><option value="">الكل<option${F.t==='رمل'?' selected':''}>رمل<option${F.t==='سن'?' selected':''}>سن</select></label><label>السائق<select id="fd"><option value="">الكل${dr.map(x=>`<option${F.d===x?' selected':''}>${x}`).join('')}</select></label><button class="b s no-print" data-clear>مسح الفلاتر</button></div><div class="row no-print" style="margin-top:10px">${XB('shp')}<button class="b r" id="bk" data-bulk hidden>حذف المحدد</button></div><p class="sub" id="sx"></p><div class="tw"><table><thead><tr><th class="no-print"><input type="checkbox" id="sa" data-selall aria-label="تحديد كل الصفحة">${TH([['serial','رقم'],['date','التاريخ'],['client','العميل'],['car','السيارة'],['driver','السائق'],['trips','حمولات'],['q','م³'],['price','سعر المتر'],['cost','التكلفة']],F.sort,F.dir,'data-ssort')}<th class="no-print"></tr></thead><tbody id="tb"></tbody></table></div><div class="pgn" id="pgn"></div></div>`}
 function clrows(){const ro=CU&&CU.role==='viewer'?' disabled':'';return grp(1).map(g=>{const b=bal(g);return `<tr><td><b>${g.n}</b><div class="sub mo">${b.credit?'له '+M(b.credit):'صافي المستحق: '+M(b.due)}</div><div class="acts no-print"><button class="b s" data-pay="${g.n}">تحصيل</button>${g.c||b.total?`<button class="b s" data-stm="${g.n}" title="كشف حساب">كشف</button>`:''}<button class="b s" data-trk="cl:${g.n}">تتبع</button></div><td>${g.t}<td>${n1(g.q)}<td>${M(g.c)}<td><input type="number" min="0" step="any" data-adv="${g.n}" value="${b.old||''}" placeholder="0" style="width:110px"${ro}><td>${M(b.via+b.paid)}${b.via?`<div class="sub">منها ${M(b.via)} استلمها السواقين</div>`:''}<td>${M(b.due)}${b.credit?`<div class="sub">له ${M(b.credit)}</div>`:''}<td>${b.pct}%<td><span class="chip ${b.status[1]}">${b.status[0]}</span></tr>`}).join('')}
 const veh=()=>`<div class="card"><div class="row" style="justify-content:space-between"><h2>السيارات</h2>${XB('veh')}</div><div class="tw"><table><thead><tr>${H(['السيارة','السائقون','أيام التشغيل','حمولات رمل','حمولات سن','الأمتار م³','تكلفة الشحنات'])}</tr></thead><tbody>${grp(6).map(g=>`<tr><td><b>${pl(g.n)}</b> <button class="b s" data-trk="car:${g.n}">تتبع</button><td>${[...g.drv].join('، ')}<td>${g.days.size}<td>${g.sa}<td>${g.sn}<td>${n1(g.q)}<td>${M(g.c)}</tr>`).join('')}</tbody></table></div></div>
 <div class="card"><div class="row" style="justify-content:space-between"><h2>العملاء والمستحقات</h2>${XB('cl')}</div><div class="tw"><table><thead><tr>${H(['العميل','حمولات','الأمتار م³','المستحق','دفعات بدون تاريخ','تحصيلات','صافي المستحق','نسبة السداد','الحالة'])}</tr></thead><tbody id="cl">${clrows()}</tbody></table></div><p class="sub no-print">«دفعات بدون تاريخ» للمبالغ القديمة فقط. سجّل أي مبلغ جديد من زر «تحصيل» ليظهر بتاريخه، ولا تكتبه في المكانين.</p></div>${payBox()}`;
@@ -339,9 +349,9 @@ function bal(g){const old=+st.adv[g.n]||0,v=via(g.n),p=paid(g.n),total=old+v+p,r
  return{old,via:v,paid:p,total,due,credit,pct,status}}
 function mfs(){const c=$('#m1').value==='c',s=$('#m3').value,p=s==='cl'||s==='dr',L=s==='cl'?st.m.cl:st.m.dr.filter(x=>x!==$('#m2').value),sel=$('#m4'),cur=sel.value,V=(i,b)=>{$('#m'+i).parentNode.hidden=!b};
  if(p){sel.innerHTML=L.map(o).join('')+'<option value="__new">+ جديد</option>';if([...sel.options].some(x=>x.value===cur))sel.value=cur}
- V(3,c);V(4,c&&p);V(5,c&&(s==='ot'||p&&sel.value==='__new'));V(10,c&&p);V(11,c&&p&&$('#m10').value==='ot');V(6,!c);V(9,!c&&$('#m6').value==='__new')}
+ V(3,c);V(4,c&&p);V(5,c&&(s==='ot'||p&&sel.value==='__new'));V(10,c&&p);V(11,c&&p&&$('#m10').value==='ot');V(6,!c);$('#m12')&&V(12,!c);V(9,!c&&$('#m6').value==='__new')}
 const mvOk=r=>(!MV.t||r.k===MV.t)&&(!MV.d||r.dr===MV.d||r.k==='c'&&r.s==='dr'&&r.n===MV.d);
-function mfill(){$('#lb').innerHTML=st.led.map((r,i)=>[r,i]).filter(([r])=>mvOk(r)).sort((a,b)=>a[0].d<b[0].d?1:-1).map(([r,i])=>`<tr><td>${sd(r.d)}<td><span class="chip ${r.k==='c'?'g':'a'}">${r.k==='c'?'عهدة':'مصروف'}</span><td>${r.dr}<td>${dsc(r)}<td>${M(r.a)}<td>${r.t||''}<td><button class="b s" data-dm="${i}">حذف</button></tr>`).join('')||'<tr><td colspan="7" class="sub">لا توجد حركات</td></tr>'}
+function mfill(){$('#lb').innerHTML=st.led.map((r,i)=>[r,i]).filter(([r])=>mvOk(r)).sort((a,b)=>a[0].d<b[0].d?1:-1).map(([r,i])=>`<tr><td>${sd(r.d)}<td><span class="chip ${r.k==='c'?'g':'a'}">${r.k==='c'?'عهدة':'مصروف'}</span><td>${r.dr}<td>${dsc(r)}<td>${M(r.a)}<td>${r.v?`<span class="chip n"><bdi>${r.v}</bdi></span> `:''}${r.t||''}<td><button class="b s" data-dm="${i}">حذف</button></tr>`).join('')||'<tr><td colspan="7" class="sub">لا توجد حركات</td></tr>'}
 function addMv(){const g=i=>$('#m'+i).value.trim(),k=g(1),a=+g(7);
  if(!g(0)||!g(2)||!(a>0))return toast('أكمل التاريخ والسائق والمبلغ');
  const e={d:g(0),k,dr:g(2),a,t:cln(g(8))};
@@ -357,7 +367,7 @@ function mv(){const S=f=>M(st.led.reduce((s,r)=>s+(f(r)?+r.a||0:0),0)),dr=st.m.d
  st.led.filter(r=>r.k==='c').forEach(r=>{const[t,n]=ac(r),key=t+'|'+n,g=AC[key]||(AC[key]={t,n,c:0,a:0});g.c++;g.a+=+r.a||0});
  const NT={cl:'خُصمت من مستحقه',dr:'خُصمت من رصيد عهدته',ow:'على حساب صاحب العمل',ot:'على حساب جهة أخرى'};
  return `<div class="grid">${KC([['العهد المستلمة',S(r=>r.k==='c')],['المصروفات',S(r=>r.k==='x')],['على حساب العملاء',S(r=>r.g==='s'&&r.s==='cl')],['على حساب السواقين',S(r=>r.g==='s'&&r.s==='dr')],['على صاحب العمل',S(r=>r.g==='ow')],['على جهات أخرى',S(r=>r.g==='ot')]],1)}</div>
-<details class="card" open><summary><b>تسجيل حركة جديدة</b></summary><div class="row" style="margin-top:12px"><label>النوع<select id="m1"><option value="c">عهدة مستلمة<option value="x">مصروف</select></label><label>التاريخ<input type="date" id="m0" value="${today()}"></label><label>السائق<select id="m2">${dr.map(o).join('')}</select></label><label>مصدر العهدة<select id="m3"><option value="cl">عميل<option value="dr">سائق<option value="ow">صاحب العمل<option value="ot">أخرى</select></label><label>الجهة<select id="m4"></select></label><label>اسم الجهة<input id="m5" dir="auto"></label><label>تُخصم من<select id="m10"><option value="s">حساب الجهة<option value="ow">صاحب العمل<option value="ot">حساب آخر</select></label><label>اسم الحساب الآخر<input id="m11" dir="auto"></label><label>البند<select id="m6">${st.m.ex.map(o).join('')}<option value="__new">+ بند جديد</option></select></label><label>اسم البند الجديد<input id="m9" dir="auto"></label><label>المبلغ<input type="number" id="m7" min="0" step="any" inputmode="decimal"></label><label>ملاحظة<input id="m8" dir="auto"></label><button class="b" data-mv>تسجيل</button></div><p class="sub">العهدة من عميل «تُخصم من حساب الجهة» تُخصم من مستحقه، ومن سائق تُخصم من رصيد عهدته. اختر صاحب العمل أو حسابًا آخر لتُسجَّل على حسابه دون المساس بحساب الجهة.</p></details>
+<details class="card" open><summary><b>تسجيل حركة جديدة</b></summary><div class="row" style="margin-top:12px"><label>النوع<select id="m1"><option value="c">عهدة مستلمة<option value="x">مصروف</select></label><label>التاريخ<input type="date" id="m0" value="${today()}"></label><label>السائق<select id="m2">${dr.map(o).join('')}</select></label><label>مصدر العهدة<select id="m3"><option value="cl">عميل<option value="dr">سائق<option value="ow">صاحب العمل<option value="ot">أخرى</select></label><label>الجهة<select id="m4"></select></label><label>اسم الجهة<input id="m5" dir="auto"></label><label>تُخصم من<select id="m10"><option value="s">حساب الجهة<option value="ow">صاحب العمل<option value="ot">حساب آخر</select></label><label>اسم الحساب الآخر<input id="m11" dir="auto"></label><label>البند<select id="m6">${st.m.ex.map(o).join('')}<option value="__new">+ بند جديد</option></select></label><label>اسم البند الجديد<input id="m9" dir="auto"></label>${HV?`<label>السيارة (اختياري)<select id="m12"><option value="">بدون${st.m.car.map(o).join('')}</select></label>`:''}<label>المبلغ<input type="number" id="m7" min="0" step="any" inputmode="decimal"></label><label>ملاحظة<input id="m8" dir="auto"></label><button class="b" data-mv>تسجيل</button></div><p class="sub">العهدة من عميل «تُخصم من حساب الجهة» تُخصم من مستحقه، ومن سائق تُخصم من رصيد عهدته. اختر صاحب العمل أو حسابًا آخر لتُسجَّل على حسابه دون المساس بحساب الجهة.</p></details>
 <div class="card"><h2>حسابات الجهات</h2><div class="tw"><table><thead><tr>${H(['الحساب','الجهة','عدد العهد','الإجمالي','الأثر'])}</tr></thead><tbody>${Object.values(AC).sort((a,b)=>b.a-a.a).map(g=>`<tr><td>${SN[g.t]}<td>${g.n||'—'}<td>${g.c}<td>${M(g.a)}<td>${NT[g.t]}</tr>`).join('')||'<tr><td colspan="5" class="sub">لا توجد عهد مسجلة بعد</td></tr>'}</tbody></table></div></div>
 <div class="card"><div class="row"><label>النوع<select id="gt"><option value="">الكل<option value="c"${MV.t==='c'?' selected':''}>عهد<option value="x"${MV.t==='x'?' selected':''}>مصروفات</select></label><label>السائق<select id="gd"><option value="">الكل${dr.map(x=>`<option${MV.d===x?' selected':''}>${x}`).join('')}</select></label>${XB('mv')}</div><div class="tw" style="margin-top:12px"><table><thead><tr>${H(['التاريخ','النوع','السائق','التفاصيل','المبلغ','ملاحظة',''])}</tr></thead><tbody id="lb"></tbody></table></div></div>`}
 let AA={v:'tb',f:'',e:'',a:''};
@@ -395,7 +405,24 @@ function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filt
  if(AA.v==='pl'){const sec=(g,t,s)=>`<tr style="font-weight:700"><td colspan="2">${t}</tr>`+R.filter(x=>GR[x.k[0]]===g).map(x=>`<tr><td>${an(x.k)}<td>${M(s*bl(x))}</tr>`).join(''),tot=(t,v)=>`<tr style="font-weight:700"><td>${t}<td>${M(v)}</tr>`;
   h=`<div class="card"><h2>قائمة الدخل</h2><div class="tw"><table><tbody>${sec('إيرادات','الإيرادات',-1)}${tot('إجمالي الإيرادات',Rv)}${sec('تكلفة البضاعة المباعة','تكلفة البضاعة المباعة (مصاريف السواقين)',1)}${tot('إجمالي تكلفة البضاعة المباعة',Ex)}${tot('مجمل الربح',Rv-Ex)}<tr><td>هامش مجمل الربح<td>${Rv?Math.round((Rv-Ex)/Rv*100):0}%</tr><tr><td>مصروفات تشغيلية أخرى (غير مسجلة)<td>${M(0)}</tr>${tot('صافي الربح',Rv-Ex)}</tbody></table></div></div>`}
  $('#av').innerHTML=h}
-function render(){if($('#ad')){ADD.open=$('#ad').open;for(let i=0;i<8;i++)ADD['a'+i]=$('#a'+i).value}if($('#pd')){PAY.open=$('#pd').open;for(let i=0;i<5;i++)PAY['p'+i]=$('#p'+i).value}document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]();if(tab==='shp'||tab==='adm'&&AS==='sh'){sfill();priceHint()}if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();if(tab==='veh'){pinit();pfill()}updateAlerts();$('#sy').textContent=lastSync?'آخر تحديث '+lastSync.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';const d=st.ship.map(r=>r[0]).sort();$('#rg').textContent=`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · البيانات مشتركة ومحفوظة في قاعدة البيانات`}
+const VSQL='alter table public.ledger add column if not exists vehicle text\n  references public.vehicles(plate) on update cascade;';
+function vexp(){let el=$('#vx');if(TK.k!=='car'){el&&el.remove();return}
+ if(!el){$('#v .card').insertAdjacentHTML('afterend','<div id="vx"></div>');el=$('#vx')}
+ if(!HV)return el.innerHTML=`<div class="card note">لتفعيل تتبع مصروفات السيارات شغّل هذا الأمر مرة واحدة في Supabase ← SQL Editor ثم اضغط «تحديث»:<pre dir="ltr" style="white-space:pre-wrap">${VSQL}</pre></div>`;
+ const n=TK.n,ok=d=>(!TK.f||d>=TK.f)&&(!TK.e||d<=TK.e),E=st.led.filter(r=>r.k==='x'&&ok(r.d)),X=E.filter(r=>r.v===n).sort((a,b)=>a.d<b.d?1:-1),R=st.ship.filter(r=>r[6]===n&&ok(r[0])),
+  sum=X.reduce((t,r)=>t+r.a,0),rev=R.reduce((t,r)=>t+cost(r),0),trips=R.reduce((t,r)=>t+r[7],0),none=E.filter(r=>!r.v).length,by={};
+ X.forEach(r=>by[r.c]=(by[r.c]||0)+r.a);const top=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ el.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>مصروفات السيارة <bdi>${n}</bdi></h2><button class="b s" id="vxe">تصدير Excel</button></div><div class="grid">${KC([['إجمالي المصروفات',M(sum)],['قيمة حمولاتها',M(rev)],['الفرق',M(rev-sum)],['المصروف لكل حمولة',trips?M(sum/trips):'—']],1)}</div>${top.map(([c,a])=>`<div class="rk" style="grid-template-columns:110px 1fr auto"><span>${c}</span><div class="bar"><i style="width:${a/top[0][1]*100}%"></i></div><b>${M(a)}</b></div>`).join('')}${X.length?`<div class="tw"><table><thead><tr>${H(['التاريخ','السائق','البند','المبلغ','ملاحظة'])}</tr></thead><tbody>${X.map(r=>`<tr><td><bdi>${r.d}</bdi><td>${r.dr}<td>${r.c}<td>${M(r.a)}<td>${r.t}`).join('')}</tbody></table></div>`:'<p class="sub">لا توجد مصروفات مربوطة بهذه السيارة في الفترة.</p>'}<p class="sub">يُطبَّق فلتر التاريخ فقط.${none?` يوجد ${none} مصروف في الفترة غير مربوط بأي سيارة.`:''}</p></div>`;
+ $('#vxe').onclick=()=>xlsx('مصروفات سيارة '+n+' '+today(),[{name:'مصروفات السيارة',cols:[['التاريخ','d'],['السائق','t'],['البند','t'],['المبلغ','n'],['ملاحظة','t']],rows:X.map(r=>[r.d,r.dr,r.c,r.a,r.t]),sum:[3]}])}
+const tfill0=tfill;tfill=()=>{tfill0();vexp()};
+function aging(){const now=Date.parse(today()),T=[0,0,0,0];
+ const R=grp(1).map(g=>{const due=bal(g).due;if(!(due>0))return 0;let left=g.c-due;const a=[0,0,0,0];
+  st.ship.filter(r=>r[1]===g.n).sort((x,y)=>x[0]<y[0]?-1:1).forEach(r=>{const c=cost(r),used=Math.min(c,left);left-=used;a[Math.min(3,Math.max(0,Math.ceil((now-Date.parse(r[0]))/864e5/30)-1))]+=c-used});
+  a.forEach((x,i)=>T[i]+=x);return{n:g.n,due,a}}).filter(Boolean).sort((x,y)=>y.due-x.due);
+ const tr=(n,a,due,x)=>`<tr><td>${n}${a.map(v=>`<td>${v>=.5?M(v):'—'}`).join('')}<td><b>${M(due)}</b><td class="no-print">${x}`;
+ const wa=r=>`<a target="_blank" rel="noopener" style="color:var(--pri)" href="https://wa.me/?text=${encodeURIComponent(`العميل: ${O(r.n)}\nالمبلغ المستحق: ${M(r.due)}\nحتى تاريخ: ${today()}`)}">واتساب</a>`;
+ return `<div class="card" id="ag"><h2>أعمار مستحقات العملاء</h2>${R.length?`<div class="tw"><table><thead><tr>${H(['العميل','حتى 30 يوم','31 إلى 60','61 إلى 90','أكثر من 90','الإجمالي',''])}</tr></thead><tbody>${R.map(r=>tr(r.n,r.a,r.due,wa(r))).join('')}${tr('<b>الإجمالي</b>',T,R.reduce((s,r)=>s+r.due,0),'')}</tbody></table></div><p class="sub">العمر من تاريخ الشحنة، والمدفوعات تُخصم من الأقدم أولًا.</p>`:'<p class="sub">لا توجد مبالغ مستحقة حاليًا.</p>'}</div>`}
+function render(){if($('#ad')){ADD.open=$('#ad').open;for(let i=0;i<8;i++)ADD['a'+i]=$('#a'+i).value}if($('#pd')){PAY.open=$('#pd').open;for(let i=0;i<5;i++)PAY['p'+i]=$('#p'+i).value}document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===tab));$('#v').innerHTML=({dash,drv,shp,veh,adm,trk,mv,acc})[tab]()+(tab==='veh'?aging():'');if(tab==='shp'||tab==='adm'&&AS==='sh'){sfill();priceHint()}if(tab==='trk')tfill();if(tab==='mv'){mfs();mfill()}if(tab==='acc')afill();if(tab==='veh'){pinit();pfill()}updateAlerts();$('#sy').textContent=lastSync?'آخر تحديث '+lastSync.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';const d=st.ship.map(r=>r[0]).sort();$('#rg').textContent=`شحنات من ${sd(d[0])} إلى ${sd(d[d.length-1])} · البيانات مشتركة ومحفوظة في قاعدة البيانات`}
 function add(){const g=i=>$('#a'+i).value,it=g(1),sr=Math.max(0,...st.ship.map(r=>r[4]))+1,l=[...st.ship].reverse().find(r=>r[3]===it),p=+g(6)||(l?l[9]:0);
  if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
  st.ship.push(mk(g(0),it,sr,g(2),g(3),+g(4),+g(5),p,g(7)));save();render();toast('أُضيفت الشحنة رقم '+sr)}
@@ -423,7 +450,7 @@ v.onclick=e=>{const t=e.target,r=t.closest('tr[data-d]'),x=t.closest('[data-del]
 v.oninput=e=>{const t=e.target;if(t.id==='ds'){DQ=t.value.trim();$('#tb').innerHTML=drows(DQ)}if(t.id==='fs'){F.s=t.value.trim();F.pg=1;sfill()}};
 v.onchange=e=>{const t=e.target;
  if(t.id==='qd'){qd=t.value;$('#qr').innerHTML=qc()}
- if(t.id==='ft'||t.id==='fd'){F[t.id[1]]=t.value;F.pg=1;sfill()}
+ if(['ft','fd','ff','fe'].includes(t.id)){F[t.id[1]]=t.value;F.pg=1;sfill()}
  if(t.dataset.adv!=null){st.adv[t.dataset.adv]=+t.value||0;save();$('#cl').innerHTML=clrows()}
  if(t.dataset.rn!=null)ren(+t.dataset.rn,t.value);
  if(t.dataset.sel!=null){const id=st.ship.find(r=>String(r[10])===t.dataset.sel)[10];t.checked?SEL.add(id):SEL.delete(id);sfill()}
@@ -459,11 +486,11 @@ const errMsg=e=>{const m=(e&&e.message)||String(e);
 const uemail=async u=>{const n=u.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '),h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n));return 'u_'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,24)+'@users.driverwizard.invalid'};
 async function pg(t,c,o){let out=[],f=0;for(;;){const x=await sb.from(t).select(c).order(o).range(f,f+999);if(x.error)throw x.error;out=out.concat(x.data.map(r=>{for(const k in r)r[k]=S(r[k]);return r}));if(x.data.length<1000)break;f+=1000}return out}
 async function loadAll(){
- const [dr,car,cl,ex,sh,lg,op,oe,ad,cp]=await Promise.all([pg('drivers','name','name'),pg('vehicles','plate','plate'),pg('clients','name','name'),pg('expense_items','name,sort_order','sort_order'),pg('shipments','id,serial,ship_date,client,item,kind,driver,vehicle,trips,cubic,price','serial'),pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item','id'),pg('driver_openings','*','driver'),pg('opening_expenses','*','driver'),pg('client_advances','*','client'),pg('client_payments','id,paid_on,client,amount,method,note','id')]);
+ const [dr,car,cl,ex,sh,lg,op,oe,ad,cp]=await Promise.all([pg('drivers','name','name'),pg('vehicles','plate','plate'),pg('clients','name','name'),pg('expense_items','name,sort_order','sort_order'),pg('shipments','id,serial,ship_date,client,item,kind,driver,vehicle,trips,cubic,price','serial'),pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item,vehicle','id').then(x=>(HV=true,x),()=>(HV=false,pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item','id'))),pg('driver_openings','*','driver'),pg('opening_expenses','*','driver'),pg('client_advances','*','client'),pg('client_payments','id,paid_on,client,amount,method,note','id')]);
  const s=fresh();
  s.m={dr:dr.map(r=>r.name).sort(ar),car:car.map(r=>r.plate).sort(),cl:cl.map(r=>r.name).sort(ar),ex:ex.map(r=>r.name)};
  s.ship=sh.map(r=>[r.ship_date,r.client,r.kind,r.item,r.serial,r.driver,r.vehicle,r.trips,+r.cubic,+r.price,r.id]);
- s.led=lg.map(r=>r.kind==='c'?{id:r.id,d:r.entry_date,k:'c',dr:r.driver,a:+r.amount,t:r.note||'',s:r.source_type,n:r.source_name||'',g:r.charge,gn:r.charge_name||''}:{id:r.id,d:r.entry_date,k:'x',dr:r.driver,a:+r.amount,t:r.note||'',c:r.expense_item});
+ s.led=lg.map(r=>r.kind==='c'?{id:r.id,d:r.entry_date,k:'c',dr:r.driver,a:+r.amount,t:r.note||'',s:r.source_type,n:r.source_name||'',g:r.charge,gn:r.charge_name||''}:{id:r.id,d:r.entry_date,k:'x',dr:r.driver,a:+r.amount,t:r.note||'',c:r.expense_item,v:r.vehicle||''});
  op.forEach(o=>{s.inp[o.driver]={d:+o.direct,a:+o.from_sand,b:+o.from_stone,o:+o.from_other,e:[]}});
  oe.forEach(o=>{const x=s.inp[o.driver]||(s.inp[o.driver]={d:0,a:0,b:0,o:0,e:[]}),i=s.m.ex.indexOf(o.item);if(i>=0)x.e[i]=+o.amount});
  ad.forEach(a=>{s.adv[a.client]=+a.amount});
@@ -477,8 +504,11 @@ function priceHint(){const a=$('#a6');if(!a)return;const p=lastPrice($('#a7').va
 function add(){const g=i=>$('#a'+i).value,it=g(1),p=+g(6)||lastPrice(g(7),it);
  if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
  if(!p)return toast('اكتب سعر المتر: لا يوجد سعر سابق لهذا العميل والصنف');
- const sr=Math.max(0,...st.ship.map(r=>r[4]))+1;
- run(async()=>{const x=await sb.from('shipments').insert(OR({serial:sr,ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:p}));if(x.error)throw x.error;const n=$('#a4'),c=$('#a6');if(n)n.value=1;if(c)c.value=''},'أُضيفت الشحنة رقم '+sr)}
+ const sr=Math.max(0,...st.ship.map(r=>r[4]))+1,save1=()=>
+ run(async()=>{const x=await sb.from('shipments').insert(OR({serial:sr,ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:p}));if(x.error)throw x.error;const n=$('#a4'),c=$('#a6');if(n)n.value=1;if(c)c.value=''},'أُضيفت الشحنة رقم '+sr);
+ const same=st.ship.find(r=>r[0]===g(0)&&r[1]===g(7)&&r[3]===it&&r[5]===g(2)&&r[6]===g(3));
+ if(same)return confirmBox(`توجد شحنة مشابهة برقم ${same[4]} (نفس التاريخ والعميل والصنف والسائق والسيارة). هل تريد إضافتها مرة أخرى؟`,save1,'إضافة على أي حال');
+ save1()}
 function saveS(i){const g=k=>$('#e'+k).value;
  if(!g(0)||!(g(4)>0)||!(g(5)>0))return toast('أكمل التاريخ والنقلات والتكعيب');
  const r=st.ship[i],it=g(1);
@@ -505,7 +535,7 @@ function addMv(){const g=i=>$('#m'+i).value.trim(),k=g(1),a=+g(7);
   Object.assign(e,{source_type:s,source_name:s==='ow'?null:n,charge:ch,charge_name:ch==='ot'?cn:null});
   if(s==='cl'&&!st.m.cl.includes(n))nw.push(['clients',{name:n}]);
   if(s==='dr'&&!st.m.dr.includes(n))nw.push(['drivers',{name:n}])}
- else{const c=cln(g(6)==='__new'?g(9):g(6));if(!c)return toast('اكتب اسم البند');e.expense_item=c;if(!st.m.ex.includes(c))nw.push(['expense_items',{name:c,sort_order:st.m.ex.length+1}])}
+ else{const c=cln(g(6)==='__new'?g(9):g(6));if(!c)return toast('اكتب اسم البند');e.expense_item=c;const car=$('#m12');if(car&&car.value)e.vehicle=car.value;if(!st.m.ex.includes(c))nw.push(['expense_items',{name:c,sort_order:st.m.ex.length+1}])}
  run(async()=>{for(const [t,row] of nw){const x=await sb.from(t).insert(OR(row));if(x.error)throw x.error}const x=await sb.from('ledger').insert(OR(e));if(x.error)throw x.error},'تم تسجيل الحركة')}
 function addPay(){
  const d=$('#p0').value,c=$('#p1').value,a=Math.round((+$('#p2').value||0)*100)/100,m=$('#p3').value,note=cln($('#p4').value);
@@ -533,6 +563,7 @@ v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-d
  if(dm){const r=st.led[+dm.dataset.dm],id=r.id;return remove(`حذف ${r.k==='c'?'عهدة':'مصروف'} ${r.dr} بمبلغ ${M(r.a)}؟`,()=>sb.from('ledger').delete().eq('id',id))}
  if(t.closest('[data-bulk]')){const ids=[...SEL],shown=new Set(filteredShips().map(([r])=>r[10])),hid=ids.filter(x=>!shown.has(x)).length;return remove(`حذف ${ids.length} شحنة محددة؟${hid?` منها ${hid} مخفية بالفلتر الحالي.`:''}`,()=>sb.from('shipments').delete().in('id',ids))}
  const pg_=t.closest('[data-pg]'),ss=t.closest('[data-ssort]'),ds=t.closest('[data-dsort]'),dr=t.closest('[data-dfr]'),ex=t.closest('[data-exp]');
+ if(t.closest('[data-clear]')){Object.assign(F,{s:'',t:'',d:'',f:'',e:'',pg:1});return render()}
  if(pg_){F.pg=+pg_.dataset.pg;return sfill()}
  if(ss){const k=ss.dataset.ssort;F.dir=F.sort===k?-F.dir:1;F.sort=k;F.pg=1;return render()}
  if(ds){const k=ds.dataset.dsort;DS.dir=DS.sort===k?-DS.dir:k==='n'?1:-1;DS.sort=k;return render()}
@@ -558,7 +589,7 @@ v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-d
 v.onchange=e=>{const t=e.target;
  if(t.id==='pf'){PF=t.value;return pfill()}
  if(t.id==='p1')return payHint();
- if(t.dataset.adv!=null){const c=t.dataset.adv,a=+t.value||0;st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();
+ if(t.dataset.adv!=null){const c=t.dataset.adv,a=+t.value||0;st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
   sb.from('client_advances').upsert({client:O(c),amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
  if(t.dataset.urole){const u=t.dataset.urole,r=t.value;return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
@@ -574,8 +605,15 @@ $('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb2');b.disabled=true
  try{const x=await sb.auth.signInWithPassword({email:await uemail($('#lu').value),password:$('#lp').value});if(x.error)throw x.error;await enter()}
  catch(err){$('#le').textContent=(err&&(err.status===400||/invalid login/i.test(err.message||'')))?'اسم المستخدم أو كلمة السر غير صحيحة':'تعذّر الاتصال، حاول مرة أخرى'}
  b.disabled=false};
+$('#cpb').onclick=()=>{const d=$('#cf'),f=(id,l)=>`<label style="display:grid;gap:4px">${l}<input type="password" id="${id}" autocomplete="new-password" minlength="6" required></label>`;
+ d.innerHTML=`<form class="dl" id="cpf" style="display:grid;gap:10px"><h2>تغيير كلمة السر</h2>${f('cp1','كلمة السر الجديدة (6 أحرف على الأقل)')}${f('cp2','تأكيد كلمة السر')}<p class="sub" id="cpe" style="color:var(--er)"></p><div class="row" style="justify-content:flex-end"><button type="button" class="b s" id="cpx">إلغاء</button><button class="b" id="cps">حفظ</button></div></form>`;
+ d.showModal();$('#cpx').onclick=()=>d.close();
+ $('#cpf').onsubmit=async e=>{e.preventDefault();const p=$('#cp1').value,er=$('#cpe'),b=$('#cps');if(p!==$('#cp2').value)return er.textContent='كلمتا السر غير متطابقتين';b.disabled=true;
+  try{const x=await sb.auth.updateUser({password:p});if(x.error)throw x.error;d.close();toast('تم تغيير كلمة السر')}catch(err){er.textContent='تعذر التغيير. سجّل الخروج ثم ادخل وحاول مرة أخرى. ('+err.message+')';b.disabled=false}}};
 $('#rs').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}st=fresh();SEL.clear();ADD={};PAY={};PF='';$('#v').innerHTML='';lastSync=null;$('#cf').close();if(dg.open)dg.close();$('#alN').hidden=true;showLogin()};
 $('#rf').onclick=()=>reload();
+window.addEventListener('offline',()=>toast('انقطع الاتصال بالإنترنت، لن تُحفظ التغييرات'));
+window.addEventListener('online',()=>toast('عاد الاتصال، اضغط تحديث'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.open&&!$('#cf').open)reload(true)});
 (async()=>{
  if(typeof supabase==='undefined')return showLogin('تعذّر تحميل مكتبة Supabase، تحقق من الاتصال');
