@@ -405,10 +405,10 @@ function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filt
  if(AA.v==='pl'){const sec=(g,t,s)=>`<tr style="font-weight:700"><td colspan="2">${t}</tr>`+R.filter(x=>GR[x.k[0]]===g).map(x=>`<tr><td>${an(x.k)}<td>${M(s*bl(x))}</tr>`).join(''),tot=(t,v)=>`<tr style="font-weight:700"><td>${t}<td>${M(v)}</tr>`;
   h=`<div class="card"><h2>قائمة الدخل</h2><div class="tw"><table><tbody>${sec('إيرادات','الإيرادات',-1)}${tot('إجمالي الإيرادات',Rv)}${sec('تكلفة البضاعة المباعة','تكلفة البضاعة المباعة (مصاريف السواقين)',1)}${tot('إجمالي تكلفة البضاعة المباعة',Ex)}${tot('مجمل الربح',Rv-Ex)}<tr><td>هامش مجمل الربح<td>${Rv?Math.round((Rv-Ex)/Rv*100):0}%</tr><tr><td>مصروفات تشغيلية أخرى (غير مسجلة)<td>${M(0)}</tr>${tot('صافي الربح',Rv-Ex)}</tbody></table></div></div>`}
  $('#av').innerHTML=h}
-const VSQL='alter table public.ledger add column if not exists vehicle text\n  references public.vehicles(plate) on update cascade;';
+/* لا يتطلب التطبيق أي تغيير في قاعدة البيانات؛ تتبع مصروفات السيارة يظهر فقط إذا كان العمود الاختياري موجودًا مسبقًا. */
 function vexp(){let el=$('#vx');if(TK.k!=='car'){el&&el.remove();return}
  if(!el){$('#v .card').insertAdjacentHTML('afterend','<div id="vx"></div>');el=$('#vx')}
- if(!HV)return el.innerHTML=`<div class="card note">لتفعيل تتبع مصروفات السيارات شغّل هذا الأمر مرة واحدة في Supabase ← SQL Editor ثم اضغط «تحديث»:<pre dir="ltr" style="white-space:pre-wrap">${VSQL}</pre></div>`;
+ if(!HV)return el.innerHTML=`<div class="card note"><h2>تتبع مصروفات السيارات غير متاح حاليًا</h2><p>هذه الميزة تحتاج إلى حقل ربط إضافي غير موجود في بنية قاعدة البيانات الحالية. لم يتم إجراء أي تغيير على قاعدة البيانات، ويمكنك الاستمرار في استخدام باقي وظائف التطبيق بشكل طبيعي.</p></div>`;
  const n=TK.n,ok=d=>(!TK.f||d>=TK.f)&&(!TK.e||d<=TK.e),E=st.led.filter(r=>r.k==='x'&&ok(r.d)),X=E.filter(r=>r.v===n).sort((a,b)=>a.d<b.d?1:-1),R=st.ship.filter(r=>r[6]===n&&ok(r[0])),
   sum=X.reduce((t,r)=>t+r.a,0),rev=R.reduce((t,r)=>t+cost(r),0),trips=R.reduce((t,r)=>t+r[7],0),none=E.filter(r=>!r.v).length,by={};
  X.forEach(r=>by[r.c]=(by[r.c]||0)+r.a);const top=Object.entries(by).sort((a,b)=>b[1]-a[1]);
