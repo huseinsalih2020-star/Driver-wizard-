@@ -27,7 +27,7 @@ assert.match(html, /sb_publishable_[A-Za-z0-9_-]+/, "Expected a Supabase publish
 assert.match(html, /auth\.signInWithPassword\s*\(/, "Supabase password sign-in flow is missing.");
 
 assert.ok(html.includes("replace(/&/g,'&amp;')"), "HTML output encoding must escape ampersands.");
-assert.match(html, /replace\(\/</g,\s*'&lt;'\)/, "HTML output encoding must escape angle brackets.");
+assert.ok(html.includes("replace(/</g,'&lt;')"), "HTML output encoding must escape angle brackets.");
 assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(CU\.role\)/, "Application write-role guard is missing.");
 assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
