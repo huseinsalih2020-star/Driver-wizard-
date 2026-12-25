@@ -547,7 +547,7 @@ function addPay(){
  const go=()=>run(async()=>{const x=await sb.from('client_payments').insert(OR({paid_on:d,client:c,amount:a,method:m,note:note||null}));if(x.error)throw x.error;PAY.open=true;if(PF&&PF!==c)PF='';const p=$('#p2'),n=$('#p4');if(p)p.value='';if(n)n.value=''},'تم تسجيل التحصيل');
  if(st.pay.some(r=>r.client===c&&r.d===d&&r.a===a))return confirmBox(`يوجد تحصيل بنفس المبلغ من «${c}» بتاريخ ${sd(d)}. هل تسجّله مرة أخرى؟`,go,'تسجيل');
  go()}
-async function saveOpen(n){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل العهدة');const x=st.inp[n]||{};try{
+async function saveOpen(n){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل العهدة');const x=st.inp[n]||{},amounts=[x.d,x.a,x.b,x.o,...(x.e||[])].map(v=>Number(v||0));if(amounts.some(v=>!Number.isFinite(v)||v<0))return toast('قيم العهدة والمصروفات يجب أن تكون أرقامًا غير سالبة');try{
  let r=await sb.from('driver_openings').upsert(OR({driver:n,direct:+x.d||0,from_sand:+x.a||0,from_stone:+x.b||0,from_other:+x.o||0}));if(r.error)throw r.error;
  r=await sb.from('opening_expenses').upsert(st.m.ex.map((it,i)=>OR({driver:n,item:it,amount:+(x.e||[])[i]||0})));if(r.error)throw r.error}catch(e){toast(errMsg(e))}}
 dg.oninput=e=>{const t=e.target,n=dg.dataset.n;if(!t.dataset.k)return;const x=st.inp[n]||(st.inp[n]={}),val=+t.value||0;
