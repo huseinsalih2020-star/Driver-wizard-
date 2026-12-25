@@ -32,6 +32,6 @@ assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(C
 assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
-assert.doesNotMatch(html, /alter\\s+table/i, "The application must not instruct users to alter the database.");
+assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
 
 console.log(\`Quality checks passed: \${inlineScripts.length} inline script(s) parsed; privileged-secret scan clean.\`);
