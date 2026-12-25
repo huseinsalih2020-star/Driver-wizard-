@@ -146,7 +146,7 @@ const q=r=>r[7]*r[8],cost=r=>q(r)*r[9];
 const KC=(a,s)=>a.map(([x,y])=>`<div class="k"><span>${x}</span><b${s?' class="sm"':''}>${y}</b></div>`).join('');
 function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 /* أي < > " قادمة من قاعدة البيانات تُستبدل قبل العرض حتى لا تتحول إلى كود، ويُعاد الأصل عند الحفظ */
-const ORIG=new Map(),S=v=>{if(typeof v!=='string'||!/[<>"]/.test(v))return v;const s=v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”');ORIG.set(s,v);return s},O=v=>ORIG.has(v)?ORIG.get(v):v,OR=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,O(v)]));
+const ORIG=new Map(),S=v=>{if(typeof v!=='string'||!/[&<>"'`]/.test(v))return v;const s=v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/`/g,'&#96;');ORIG.set(s,v);return s},O=v=>ORIG.has(v)?ORIG.get(v):v,OR=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,O(v)]));
 function setLoading(b){$('#ld').hidden=!b}
 try{const t=localStorage.getItem('custody-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 $('#th').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches,t=dark?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('custody-theme',t)}catch(e){}};
@@ -471,6 +471,8 @@ v.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='nm')addM()};
 <script>
 const SB_URL='https://glxujojoexpufkigxmrz.supabase.co',SB_KEY='sb_publishable_n9_no7a3kiWiR5BQIDzSAg_O_ji4ssb';
 let sb=null,CU=null,US=[],dtm={};
+const canWrite=()=>!!CU&&['owner','editor'].includes(CU.role);
+const canManageUsers=()=>!!CU&&CU.role==='owner';
 const TB={dr:['drivers','name'],car:['vehicles','plate'],cl:['clients','name'],ex:['expense_items','name']};
 const errMsg=e=>{const m=(e&&e.message)||String(e);
  if(/row-level security|permission denied|not allowed/i.test(m))return 'غير مسموح لصلاحيتك';
@@ -498,7 +500,7 @@ async function loadAll(){
  st=s}
 async function loadUsers(){const x=await sb.from('team_members').select('username,role,created_at').order('created_at');US=x.error?[]:x.data.map(u=>({...u,username:S(u.username),role:S(u.role)}))}
 const reload=async quiet=>{if(!CU)return;if(quiet!==true)setLoading(true);try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date();render()}catch(e){toast(errMsg(e))}finally{setLoading(false)}};
-async function run(fn,m){setLoading(true);try{await fn();await reload();if(m)toast(m)}catch(e){console.error(e);toast(errMsg(e));render()}finally{setLoading(false)}}
+async function run(fn,m){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بإجراء تعديلات');setLoading(true);try{await fn();await reload();if(m)toast(m)}catch(e){console.error(e);toast(errMsg(e));render()}finally{setLoading(false)}}
 const lastPrice=(cl,it)=>{let b;for(const r of st.ship)if(r[1]===cl&&r[3]===it&&r[9]>0&&(!b||r[0]>=b[0]))b=r;return b?b[9]:0};
 function priceHint(){const a=$('#a6');if(!a)return;const p=lastPrice($('#a7').value,$('#a1').value);a.placeholder=p||'مطلوب';$('#ph').textContent=p?`لو تركت سعر المتر فارغًا يُستخدم ${p} ج.م (آخر سعر لهذا العميل وهذا الصنف).`:'لا يوجد سعر سابق لهذا العميل وهذا الصنف، اكتب سعر المتر.'}
 function add(){const g=i=>$('#a'+i).value,it=g(1),p=+g(6)||lastPrice(g(7),it);
@@ -543,14 +545,14 @@ function addPay(){
  const go=()=>run(async()=>{const x=await sb.from('client_payments').insert(OR({paid_on:d,client:c,amount:a,method:m,note:note||null}));if(x.error)throw x.error;PAY.open=true;if(PF&&PF!==c)PF='';const p=$('#p2'),n=$('#p4');if(p)p.value='';if(n)n.value=''},'تم تسجيل التحصيل');
  if(st.pay.some(r=>r.client===c&&r.d===d&&r.a===a))return confirmBox(`يوجد تحصيل بنفس المبلغ من «${c}» بتاريخ ${sd(d)}. هل تسجّله مرة أخرى؟`,go,'تسجيل');
  go()}
-async function saveOpen(n){const x=st.inp[n]||{};try{
+async function saveOpen(n){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل العهدة');const x=st.inp[n]||{};try{
  let r=await sb.from('driver_openings').upsert(OR({driver:n,direct:+x.d||0,from_sand:+x.a||0,from_stone:+x.b||0,from_other:+x.o||0}));if(r.error)throw r.error;
  r=await sb.from('opening_expenses').upsert(st.m.ex.map((it,i)=>OR({driver:n,item:it,amount:+(x.e||[])[i]||0})));if(r.error)throw r.error}catch(e){toast(errMsg(e))}}
 dg.oninput=e=>{const t=e.target,n=dg.dataset.n;if(!t.dataset.k)return;const x=st.inp[n]||(st.inp[n]={}),val=+t.value||0;
  if(t.dataset.i!=null)(x.e=x.e||[])[+t.dataset.i]=val;else x[t.dataset.k]=val;
  $('#sm').innerHTML=sm(n);clearTimeout(dtm[n]);dtm[n]=setTimeout(()=>{delete dtm[n];saveOpen(n)},700)};
 dg.onclose=()=>{Object.keys(dtm).forEach(n=>{clearTimeout(dtm[n]);saveOpen(n)});dtm={};render()};
-function usersView(){return `<div class="card"><h2>المستخدمون (${US.length})</h2><div class="row" style="margin-bottom:12px"><label>اسم المستخدم<input id="un" dir="auto" autocomplete="off"></label><label>كلمة السر<input id="up" autocomplete="off"></label><label>الدور<select id="ur"><option value="editor">editor (يضيف ويعدّل)<option value="viewer">viewer (قراءة فقط)<option value="owner">owner (مدير)</select></label><button class="b" data-uadd>إضافة</button></div><div class="tw"><table><thead><tr>${H(['المستخدم','الدور','كلمة سر جديدة',''])}</tr></thead><tbody>${US.map(u=>`<tr><td><b>${u.username}</b><td><select data-urole="${u.username}">${['owner','editor','viewer'].map(r=>`<option${r===u.role?' selected':''}>${r}`).join('')}</select><td><input placeholder="كلمة سر جديدة" style="width:140px" autocomplete="off"> <button class="b s" data-upwsave="${u.username}">حفظ</button><td><button class="b s" data-udel="${u.username}">حذف</button></tr>`).join('')}</tbody></table></div><p class="sub">كلمة السر من 4 أحرف على الأقل، ويُفضّل 6 فأكثر. اسم المستخدم: حروف وأرقام ومسافة و _ . -</p></div>`}
+function usersView(){if(!canManageUsers())return '<div class="card note">هذه الصفحة متاحة للمالك فقط.</div>';return `<div class="card"><h2>المستخدمون (${US.length})</h2><div class="row" style="margin-bottom:12px"><label>اسم المستخدم<input id="un" dir="auto" autocomplete="off"></label><label>كلمة السر<input id="up" autocomplete="off"></label><label>الدور<select id="ur"><option value="editor">editor (يضيف ويعدّل)<option value="viewer">viewer (قراءة فقط)<option value="owner">owner (مدير)</select></label><button class="b" data-uadd>إضافة</button></div><div class="tw"><table><thead><tr>${H(['المستخدم','الدور','كلمة سر جديدة',''])}</tr></thead><tbody>${US.map(u=>`<tr><td><b>${u.username}</b><td><select data-urole="${u.username}">${['owner','editor','viewer'].map(r=>`<option${r===u.role?' selected':''}>${r}`).join('')}</select><td><input placeholder="كلمة سر جديدة" style="width:140px" autocomplete="off"> <button class="b s" data-upwsave="${u.username}">حفظ</button><td><button class="b s" data-udel="${u.username}">حذف</button></tr>`).join('')}</tbody></table></div><p class="sub">كلمة السر من 4 أحرف على الأقل، ويُفضّل 6 فأكثر. اسم المستخدم: حروف وأرقام ومسافة و _ . -</p></div>`}
 const oldClick=v.onclick,oldChange=v.onchange;
 const remove=(msg,fn)=>confirmBox(msg,()=>run(async()=>{const x=await fn();if(x.error)throw x.error},'تم الحذف'));
 v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-dm]'),ua=t.closest('[data-uadd]'),up=t.closest('[data-upwsave]'),ud=t.closest('[data-udel]');
@@ -580,18 +582,18 @@ v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-d
   if(k==='tkl')return one('سجل '+O(TK.n),XT.log);
   if(k==='tkm')return one('حركات '+O(TK.n),XT.mv);
   return one(XA.title,XA)}
- if(ua){const u=cln($('#un').value),p=$('#up').value,r=$('#ur').value;if(!u||p.length<4)return toast('اكتب الاسم وكلمة سر من 4 أحرف على الأقل');
+ if(ua){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=cln($('#un').value),p=$('#up').value,r=$('#ur').value;if(!u||p.length<4)return toast('اكتب الاسم وكلمة سر من 4 أحرف على الأقل');
   return run(async()=>{const x=await sb.rpc('app_create_user',{p_username:u,p_password:p,p_role:r});if(x.error)throw x.error},'تمت إضافة المستخدم')}
- if(up){const p=up.parentNode.querySelector('input').value;if(p.length<4)return toast('كلمة السر 4 أحرف على الأقل');
+ if(up){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const p=up.parentNode.querySelector('input').value;if(p.length<4)return toast('كلمة السر 4 أحرف على الأقل');
   return run(async()=>{const x=await sb.rpc('app_set_password',{p_username:O(up.dataset.upwsave),p_password:p});if(x.error)throw x.error},'تم تغيير كلمة السر')}
- if(ud){const u=ud.dataset.udel;return confirmBox(`حذف المستخدم ${u}؟`,()=>run(async()=>{const x=await sb.rpc('app_delete_user',{p_username:O(u)});if(x.error)throw x.error},'تم حذف المستخدم'))}
+ if(ud){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=ud.dataset.udel;return confirmBox(`حذف المستخدم ${u}؟`,()=>run(async()=>{const x=await sb.rpc('app_delete_user',{p_username:O(u)});if(x.error)throw x.error},'تم حذف المستخدم'))}
  return oldClick(e)};
 v.onchange=e=>{const t=e.target;
  if(t.id==='pf'){PF=t.value;return pfill()}
  if(t.id==='p1')return payHint();
- if(t.dataset.adv!=null){const c=t.dataset.adv,a=+t.value||0;st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
+ if(t.dataset.adv!=null){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل أرصدة العملاء');const c=t.dataset.adv,a=+t.value||0;st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
   sb.from('client_advances').upsert({client:O(c),amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
- if(t.dataset.urole){const u=t.dataset.urole,r=t.value;return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
+ if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value;return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
