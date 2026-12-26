@@ -465,7 +465,7 @@ v.onchange=e=>{const t=e.target;
 dg.oninput=e=>{const t=e.target,n=dg.dataset.n;if(!t.dataset.k)return;const x=st.inp[n]||(st.inp[n]={}),val=+t.value||0;if(t.dataset.i!=null)(x.e=x.e||[])[+t.dataset.i]=val;else x[t.dataset.k]=val;save();$('#sm').innerHTML=sm(n)};
 dg.onclick=e=>{if(e.target.closest('[data-cert]'))return cert(dg.dataset.n);const s=e.target.closest('[data-sv]');if(s)return saveS(+s.dataset.sv);const z=e.target.closest('[data-trk]');if(z)return goT(z.dataset.trk);if(e.target===dg||e.target.closest('[data-x]'))dg.close()};
 dg.onclose=render;
-$('#rs').onclick=e=>{const b=e.target;if(b.dataset.c){st=fresh();save();b.dataset.c='';b.textContent='إعادة ضبط';render();toast('أُعيدت البيانات الأصلية من الملف')}else{b.dataset.c=1;b.textContent='تأكيد المسح؟';setTimeout(()=>{b.dataset.c='';b.textContent='إعادة ضبط'},3500)}};
+$('#rs').onclick=async()=>{if(!sb)return;const result=await sb.auth.signOut();if(result.error){toast(errMsg(result.error));return}CU=null;st=fresh();document.body.dataset.role='';$('#nv').hidden=false;$('#v').innerHTML='';$('#me').textContent='';showLogin('تم تسجيل الخروج');};
 v.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='nm')addM()};
 </script>
 <script>
@@ -650,7 +650,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  };
  const renderOriginal=render;
  render=function(){
-  if(!CU||CU.role!=='driver'){$('#nv').hidden=false;return renderOriginal()}
+  if(!CU||CU.role!=='driver'){document.body.dataset.role=CU?CU.role:'';$('#nv').hidden=false;return renderOriginal()}
   document.body.dataset.role='driver';$('#nv').hidden=true;
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
   if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
