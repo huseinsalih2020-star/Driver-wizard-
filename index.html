@@ -627,5 +627,71 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  const s=await sb.auth.getSession();
  if(s.data&&s.data.session)enter().catch(e=>showLogin(errMsg(e)));else showLogin()})();
 </script>
+<script>
+/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */
+(()=>{
+ const css='body[data-role="driver"] #nv,body[data-role="driver"] #al,body[data-role="driver"] #th,body[data-role="driver"] #pr,body[data-role="driver"] #sy,body[data-role="driver"] #rg{display:none!important}body[data-role="driver"] #v{max-width:760px}body[data-role="driver"] .driver-panel{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px;margin:12px 0}body[data-role="driver"] .driver-form{display:grid;gap:12px}body[data-role="driver"] .driver-form label{display:grid;gap:5px;color:var(--mut);font-size:13px}body[data-role="driver"] .driver-form input,body[data-role="driver"] .driver-form select{width:100%;min-height:44px}body[data-role="driver"] .driver-type{display:flex;gap:8px}body[data-role="driver"] .driver-type button{flex:1;min-height:44px}';
+ const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
+ let expenseItems=[];
+ const loadAllOriginal=loadAll;
+ loadAll=async function(){
+  if(!CU||CU.role!=='driver')return loadAllOriginal();
+  const pair=await Promise.all([
+   sb.from('drivers').select('name').eq('name',CU.username).maybeSingle(),
+   sb.from('expense_items').select('name,sort_order').order('sort_order')
+  ]);
+  if(pair[0].error)throw pair[0].error;
+  if(!pair[0].data)throw new Error('اسم المستخدم غير مطابق لأي سائق مسجل.');
+  if(pair[1].error)throw pair[1].error;
+  expenseItems=(pair[1].data||[]).map(x=>S(x.name));
+  st=fresh();st.m={dr:[CU.username],car:[],cl:[],ex:expenseItems.slice()};
+  st.ship=[];st.led=[];st.pay=[];st.inp={};st.adv={};
+ };
+ const renderOriginal=render;
+ render=function(){
+  if(!CU||CU.role!=='driver')return renderOriginal();
+  document.body.dataset.role='driver';$('#nv').hidden=true;
+  $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
+  const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const opts=expenseItems.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');
+  $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد المستلمة والمصروفات فقط</div><p><b>'+safe(CU.username)+'</b></p></section>'+
+   '<section class="driver-panel"><h2>تسجيل حركة جديدة</h2><form id="driver-entry-form" class="driver-form">'+
+   '<div class="driver-type"><button type="button" class="b" id="driver-custody" aria-pressed="true">عهدة مستلمة</button><button type="button" class="b s" id="driver-expense" aria-pressed="false">مصروف</button></div>'+
+   '<label>التاريخ<input id="driver-date" type="date" value="'+today()+'" required></label>'+
+   '<div id="driver-expense-field" hidden><label>بند المصروف<select id="driver-expense-item" required><option value="">اختر بندًا موجودًا</option>'+opts+'</select></label></div>'+
+   '<label>المبلغ بالجنيه<input id="driver-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label>'+
+   '<label>ملاحظة (اختياري)<input id="driver-note" type="text" maxlength="500" dir="auto"></label>'+
+   '<p class="sub">سيتم تسجيل الحركة باسمك فقط. لا يمكنك اختيار سائق آخر أو تعديل الحركة بعد تسجيلها.</p>'+
+   '<button class="b" id="driver-submit" type="submit">تسجيل الحركة</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>';
+  let kind='c';
+  const custody=$('#driver-custody'),expense=$('#driver-expense'),field=$('#driver-expense-field'),item=$('#driver-expense-item');
+  const choose=k=>{kind=k;custody.className=k==='c'?'b':'b s';expense.className=k==='x'?'b':'b s';custody.setAttribute('aria-pressed',String(k==='c'));expense.setAttribute('aria-pressed',String(k==='x'));field.hidden=k!=='x';item.required=k==='x'};
+  custody.onclick=()=>choose('c');expense.onclick=()=>choose('x');
+  $('#driver-entry-form').addEventListener('submit',async e=>{
+   e.preventDefault();
+   const btn=$('#driver-submit'),msg=$('#driver-message'),date=$('#driver-date').value,amount=Number($('#driver-amount').value),note=$('#driver-note').value.trim(),exp=item.value;
+   if(!validDate(date)||!positiveFinite(amount)){msg.textContent='أدخل تاريخًا صحيحًا ومبلغًا أكبر من صفر.';return}
+   if(kind==='x'&&!expenseItems.includes(exp)){msg.textContent='اختر بندًا من القائمة الموجودة.';return}
+   btn.disabled=true;msg.textContent='جارٍ تسجيل الحركة...';
+   const row={entry_date:date,kind:kind,driver:CU.username,amount:amount,note:note||null};
+   if(kind==='c'){row.source_type='ow';row.source_name=null;row.charge='ow';row.charge_name=null}else row.expense_item=exp;
+   try{
+    const res=await sb.from('ledger').insert(row);if(res.error)throw res.error;
+    $('#driver-amount').value='';$('#driver-note').value='';if(kind==='x')item.value='';
+    msg.textContent='تم تسجيل الحركة بنجاح.';toast('تم تسجيل الحركة');
+   }catch(err){msg.textContent=errMsg(err);toast(errMsg(err))}
+   finally{btn.disabled=false}
+  });
+ };
+ const reloadOriginal=reload;
+ reload=async function(quiet){
+  if(!CU||CU.role!=='driver')return reloadOriginal(quiet);
+  if(quiet!==true)setLoading(true);
+  try{await loadAll();lastSync=new Date();render()}
+  catch(e){toast(errMsg(e));$('#v').innerHTML='<div class="driver-panel">'+errMsg(e)+'</div>'}
+  finally{setLoading(false)}
+ };
+})();
+</script>
 </body>
 </html>
