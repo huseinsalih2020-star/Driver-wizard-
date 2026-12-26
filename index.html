@@ -650,7 +650,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  };
  const renderOriginal=render;
  render=function(){
-  if(!CU||CU.role!=='driver')return renderOriginal();
+  if(!CU||CU.role!=='driver'){$('#nv').hidden=false;return renderOriginal()}
   document.body.dataset.role='driver';$('#nv').hidden=true;
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
   if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
