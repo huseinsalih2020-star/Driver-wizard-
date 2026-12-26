@@ -3,7 +3,7 @@ name: Deploy Driver-wizard to GitHub Pages
 on:
   push:
     branches:
-      - develop/quality-gates
+      - main
   workflow_dispatch:
 
 permissions:
@@ -25,15 +25,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: develop/quality-gates
+          ref: main
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Prepare static site
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
       - name: Deploy
         id: deployment
