@@ -632,26 +632,28 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
 (()=>{
  const css='body[data-role="driver"] #nv,body[data-role="driver"] #al,body[data-role="driver"] #th,body[data-role="driver"] #pr,body[data-role="driver"] #sy,body[data-role="driver"] #rg{display:none!important}body[data-role="driver"] #v{max-width:760px}body[data-role="driver"] .driver-panel{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px;margin:12px 0}body[data-role="driver"] .driver-form{display:grid;gap:12px}body[data-role="driver"] .driver-form label{display:grid;gap:5px;color:var(--mut);font-size:13px}body[data-role="driver"] .driver-form input,body[data-role="driver"] .driver-form select{width:100%;min-height:44px}body[data-role="driver"] .driver-type{display:flex;gap:8px}body[data-role="driver"] .driver-type button{flex:1;min-height:44px}';
  const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
- let expenseItems=[];
+ let expenseItems=[],driverPortalReady=false,driverPortalError='';
  const loadAllOriginal=loadAll;
  loadAll=async function(){
   if(!CU||CU.role!=='driver')return loadAllOriginal();
+  driverPortalReady=false;driverPortalError='';
   const pair=await Promise.all([
    sb.from('drivers').select('name').eq('name',CU.username).maybeSingle(),
    sb.from('expense_items').select('name,sort_order').order('sort_order')
   ]);
-  if(pair[0].error)throw pair[0].error;
-  if(!pair[0].data)throw new Error('اسم المستخدم غير مطابق لأي سائق مسجل.');
-  if(pair[1].error)throw pair[1].error;
+  if(pair[0].error){driverPortalError=errMsg(pair[0].error);throw pair[0].error}
+  if(!pair[0].data){driverPortalError='اسم المستخدم غير مطابق لأي سائق مسجل.';throw new Error(driverPortalError)}
+  if(pair[1].error){driverPortalError=errMsg(pair[1].error);throw pair[1].error}
   expenseItems=(pair[1].data||[]).map(x=>S(x.name));
   st=fresh();st.m={dr:[CU.username],car:[],cl:[],ex:expenseItems.slice()};
-  st.ship=[];st.led=[];st.pay=[];st.inp={};st.adv={};
+  st.ship=[];st.led=[];st.pay=[];st.inp={};st.adv={};driverPortalReady=true;
  };
  const renderOriginal=render;
  render=function(){
   if(!CU||CU.role!=='driver')return renderOriginal();
   document.body.dataset.role='driver';$('#nv').hidden=true;
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
+  if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
   const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const opts=expenseItems.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');
   $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد المستلمة والمصروفات فقط</div><p><b>'+safe(CU.username)+'</b></p></section>'+
