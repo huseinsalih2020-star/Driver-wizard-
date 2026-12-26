@@ -30,6 +30,7 @@ assert.ok(html.includes("replace(/&/g,'&amp;')"), "HTML output encoding must esc
 assert.ok(html.includes("replace(/</g,'&lt;')"), "HTML output encoding must escape angle brackets.");
 assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(CU\.role\)/, "Application write-role guard is missing.");
 assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
+assert.match(html, /<option value="driver">driver \(إدخال العهد والمصروفات فقط\)<\/option>/, "Driver role must be assignable from owner user management.");
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
