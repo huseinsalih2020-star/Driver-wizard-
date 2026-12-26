@@ -585,7 +585,7 @@ v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-d
   if(k==='tkm')return one('حركات '+O(TK.n),XT.mv);
   return one(XA.title,XA)}
  if(ua){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=cln($('#un').value),p=$('#up').value,r=$('#ur').value;if(!u||p.length<4)return toast('اكتب الاسم وكلمة سر من 4 أحرف على الأقل');
-  return run(async()=>{const x=await sb.rpc('app_create_user',{p_username:u,p_password:p,p_role:r});if(x.error)throw x.error},'تمت إضافة المستخدم')}
+  return run(async()=>{const x=await sb.rpc('app_create_user',{p_username:u,p_password:p,p_role:r,p_driver:r==='driver'?u:null});if(x.error)throw x.error},'تمت إضافة المستخدم')}
  if(up){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const p=up.parentNode.querySelector('input').value;if(p.length<4)return toast('كلمة السر 4 أحرف على الأقل');
   return run(async()=>{const x=await sb.rpc('app_set_password',{p_username:O(up.dataset.upwsave),p_password:p});if(x.error)throw x.error},'تم تغيير كلمة السر')}
  if(ud){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=ud.dataset.udel;return confirmBox(`حذف المستخدم ${u}؟`,()=>run(async()=>{const x=await sb.rpc('app_delete_user',{p_username:O(u)});if(x.error)throw x.error},'تم حذف المستخدم'))}
