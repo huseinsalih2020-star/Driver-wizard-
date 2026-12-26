@@ -32,6 +32,18 @@ assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(C
 assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
+
+assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
+assert.match(html, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.username\)/, "Driver identity must match the exact drivers.name value.");
+assert.match(html, /sb\.from\('expense_items'\)\.select\('name,sort_order'\)/, "Driver expense choices must come from existing expense items.");
+assert.match(html, /driver:CU\.username/, "Driver ledger entries must use the authenticated driver's username.");
+assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.username,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the driver identity and submitted fields.");
+assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
+const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
+assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
+assert.doesNotMatch(driverPortal, /\.from\(['"](?:shipments|client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
+assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
+assert.match(driverPortal, /kind==='x'&&!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
 assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
