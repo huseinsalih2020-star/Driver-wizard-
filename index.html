@@ -683,14 +683,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    finally{btn.disabled=false}
   });
  };
- const reloadOriginal=reload;
- reload=async function(quiet){
-  if(!CU||CU.role!=='driver')return reloadOriginal(quiet);
-  if(quiet!==true)setLoading(true);
-  try{await loadAll();lastSync=new Date();render()}
-  catch(e){toast(errMsg(e));$('#v').innerHTML='<div class="driver-panel">'+errMsg(e)+'</div>'}
-  finally{setLoading(false)}
- };
+
 })();
 </script>
 </body>
