@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+import assert from "node:assert/strict";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
+
+assert.ok(inlineScripts.length > 0, "No inline application scripts were found.");
+
+for (const [index, [, , source]] of inlineScripts.entries()) {
+  new Script(source, { filename: "index.html:inline-script-" + (index + 1) });
+}
+
+const forbiddenSecrets = [
+  /sb_secret_[A-Za-z0-9_-]+/i,
+  /github_pat_[A-Za-z0-9_]+/i,
+  /service_role\s*[:=]\s*["'][^"']{12,}["']/i,
+  /SUPABASE_SERVICE_ROLE_KEY\s*=/i
+];
+
+for (const pattern of forbiddenSecrets) {
+  assert.equal(pattern.test(html), false, "Potential privileged credential found: " + pattern);
+}
+
+assert.match(html, /sb_publishable_[A-Za-z0-9_-]+/, "Expected a Supabase publishable key configuration.");
+assert.match(html, /auth\.signInWithPassword\s*\(/, "Supabase password sign-in flow is missing.");
+
+assert.ok(html.includes("replace(/&/g,'&amp;')"), "HTML output encoding must escape ampersands.");
+assert.ok(html.includes("replace(/</g,'&lt;')"), "HTML output encoding must escape angle brackets.");
+assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(CU\.role\)/, "Application write-role guard is missing.");
+assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
+assert.match(html, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner user creation must offer the restricted driver role.");
+assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
+assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
+
+assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
+assert.match(html, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.username\)/, "Driver identity must match the exact drivers.name value.");
+assert.match(html, /sb\.from\('expense_items'\)\.select\('name,sort_order'\)/, "Driver expense choices must come from existing expense items.");
+assert.match(html, /driver:CU\.username/, "Driver ledger entries must use the authenticated driver's username.");
+assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.username,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the driver identity and submitted fields.");
+assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
+const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
+assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
+assert.doesNotMatch(driverPortal, /\.from\(['"](?:shipments|client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
+assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
+assert.match(driverPortal, /kind==='x'&&!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
+assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
+assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
+assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
+assert.doesNotMatch(html, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
+assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
+
+console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
