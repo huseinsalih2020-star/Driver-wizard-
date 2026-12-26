@@ -45,6 +45,10 @@ assert.ok(driverPortal.length > 0, "Driver portal implementation must be present
 assert.doesNotMatch(driverPortal, /\.from\(['"](?:shipments|client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
 assert.match(driverPortal, /kind==='x'&&!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
+assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
+assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
+assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
+assert.doesNotMatch(html, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
 assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
