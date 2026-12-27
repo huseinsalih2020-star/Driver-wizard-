@@ -32,13 +32,16 @@ assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(C
 assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
 assert.match(html, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner user creation must offer the restricted driver role.");
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
+assert.match(html, /p_driver:r==='driver'\?d:null/, "Driver account creation must pass the selected driver to the existing RPC.");
+assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
+assert.match(html, /select\('username,role,driver_name'\)/, "Authenticated team member context must include driver_name.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
 assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
-assert.match(html, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.username\)/, "Driver identity must match the exact drivers.name value.");
+assert.match(html, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.driver_name\)/, "Driver identity must resolve through the authenticated team member driver_name binding.");
 assert.match(html, /sb\.from\('expense_items'\)\.select\('name,sort_order'\)/, "Driver expense choices must come from existing expense items.");
-assert.match(html, /driver:CU\.username/, "Driver ledger entries must use the authenticated driver's username.");
-assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.username,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the driver identity and submitted fields.");
+assert.match(html, /driver:CU\.driver_name/, "Driver ledger entries must use the authenticated driver_name binding.");
+assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.driver_name,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the authenticated driver_name and submitted fields.");
 assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
 const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
