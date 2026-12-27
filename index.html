@@ -595,7 +595,7 @@ v.onchange=e=>{const t=e.target;
  if(t.id==='p1')return payHint();
  if(t.dataset.adv!=null){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل أرصدة العملاء');const c=t.dataset.adv,a=Number(t.value);if(!Number.isFinite(a)||a<0)return toast('أدخل رصيدًا صحيحًا غير سالب');st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
   sb.from('client_advances').upsert({client:O(c),amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
- if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value;return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
+ if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value,existing=US.find(x=>x.username===u);if(r==='driver'&&existing&&existing.role!=='driver'){toast('لإسناد دور driver استخدم نموذج إنشاء الحساب مع اختيار السائق المرتبط.');render();return}return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
@@ -637,12 +637,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  loadAll=async function(){
   if(!CU||CU.role!=='driver')return loadAllOriginal();
   driverPortalReady=false;driverPortalError='';
+  if(!CU.driver_name){driverPortalError='لم يتم ربط هذا الحساب بسائق.';throw new Error(driverPortalError)}
   const pair=await Promise.all([
    sb.from('drivers').select('name').eq('name',CU.driver_name).maybeSingle(),
    sb.from('expense_items').select('name,sort_order').order('sort_order')
   ]);
   if(pair[0].error){driverPortalError=errMsg(pair[0].error);throw pair[0].error}
-  if(!CU.driver_name){driverPortalError='لم يتم ربط هذا الحساب بسائق.';throw new Error(driverPortalError)}
   if(!pair[0].data){driverPortalError='اسم السائق المرتبط غير موجود في سجل السائقين.';throw new Error(driverPortalError)}
   if(pair[1].error){driverPortalError=errMsg(pair[1].error);throw pair[1].error}
   expenseItems=(pair[1].data||[]).map(x=>S(x.name));
