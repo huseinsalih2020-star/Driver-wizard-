@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228000310_allow_server_stamped_driver_entries.sql", import.meta.url), "utf8");
+const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/20261228021500_driver_shipment_entry.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -46,9 +47,19 @@ assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.driver_name
 assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
 const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
-assert.doesNotMatch(driverPortal, /\.from\(['"](?:shipments|client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
+assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
+assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
+assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.(?:select|update|delete)\s*\(/, "Driver portal must not read, update, or delete shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
-assert.match(driverPortal, /kind==='x'&&!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
+assert.match(driverPortal, /!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
+assert.match(driverPortal, /driver-source/, "Driver custody entries must capture the source.");
+assert.match(driverPortal, /driver-shipment-client/, "Driver shipment entries must capture a customer.");
+assert.match(driverPortal, /driver-shipment-vehicle/, "Driver shipment entries must capture a vehicle.");
+assert.match(driverShipmentMigration, /create policy drivers_insert_shipments[\s\S]*?for insert to authenticated/i, "Drivers must have a scoped shipment INSERT policy.");
+assert.match(driverShipmentMigration, /driver = \(select private\.my_driver\(\)\)/, "Driver shipments must be bound to the authenticated driver's identity.");
+assert.match(driverShipmentMigration, /create policy drivers_read_clients/i, "Drivers must be able to select registered clients.");
+assert.match(driverShipmentMigration, /create policy drivers_read_vehicles/i, "Drivers must be able to select registered vehicles.");
+assert.match(driverShipmentMigration, /shipments_assign_serial/i, "Shipment serials must be generated centrally.");
 assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
 assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
 assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
