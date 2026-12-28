@@ -10,6 +10,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.*
 import java.security.MessageDigest
 import java.net.URLEncoder
+import java.text.Normalizer
 
 data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String)
 
@@ -24,7 +25,7 @@ class SupabaseApi {
     private val http = HttpClient(Android) { install(ContentNegotiation) { json(codec) } }
 
     private fun usernameEmail(username: String): String {
-        val normalized = username.trim().lowercase().replace(Regex("\\s+"), " ")
+        val normalized = Normalizer.normalize(username.trim().lowercase().replace(Regex("\\s+"), " "), Normalizer.Form.NFC)
         val hash = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }.take(24)
         return "u_${hash}@users.driverwizard.invalid"
