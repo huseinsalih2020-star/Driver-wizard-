@@ -133,10 +133,8 @@ private fun DriverWizardApp(api: SupabaseApi) {
         busy = true; message = ""
         scope.launch {
             runCatching {
+                DriverFormValidation.ledgerError(kind, date, amount, source, sourceName, expense, note)?.let { error(it) }
                 val value = amount.toDoubleOrNull() ?: error("أدخل مبلغًا صحيحًا")
-                if (value <= 0) error("المبلغ يجب أن يكون أكبر من صفر")
-                if (kind == "c" && source != "ow" && sourceName.isBlank()) error("أدخل اسم مصدر العهدة")
-                if (kind == "x" && expense.isBlank()) error("اختر بند المصروف")
                 api.insertLedger(s, kind, date, value, note, source, sourceName, expense)
             }.onSuccess {
                 amount = ""; note = ""; sourceName = ""
@@ -151,11 +149,10 @@ private fun DriverWizardApp(api: SupabaseApi) {
         busy = true; message = ""
         scope.launch {
             runCatching {
+                DriverFormValidation.shipmentError(date, client, vehicle, item, trips, cubic, price)?.let { error(it) }
                 val count = trips.toIntOrNull() ?: error("أدخل عدد النقلات")
                 val volume = cubic.toDoubleOrNull() ?: error("أدخل الكمية بالمتر المكعب")
                 val rate = price.toDoubleOrNull() ?: error("أدخل سعر المتر")
-                if (count <= 0 || volume <= 0 || rate <= 0) error("القيم يجب أن تكون أكبر من صفر")
-                if (client.isBlank() || vehicle.isBlank()) error("اختر العميل والسيارة")
                 api.insertShipment(s, date, client, vehicle, item, count, volume, rate)
             }.onSuccess {
                 message = "تم تسجيل الشحنة بنجاح"; trips = "1"; cubic = ""; price = ""
@@ -176,6 +173,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
         busy = true; message = ""
         scope.launch {
             runCatching {
+                DriverFormValidation.shiftStartError(vehicle, odometer, fuel)?.let { error(it) }
                 api.startShift(s, vehicle, odometer.toDoubleOrNull() ?: error("أدخل قراءة العداد"), fuel.toDoubleOrNull(), condition)
             }.onSuccess { shift ->
                 activeShift = shift
@@ -192,6 +190,8 @@ private fun DriverWizardApp(api: SupabaseApi) {
         busy = true; message = ""
         scope.launch {
             runCatching {
+                val startReading = activeShift?.get("odometer_start")?.jsonPrimitive?.contentOrNull
+                DriverFormValidation.shiftEndError(startReading, endOdometer, endFuel)?.let { error(it) }
                 api.endShift(s, shiftId, endOdometer.toDoubleOrNull() ?: error("أدخل قراءة العداد عند التسليم"),
                     endFuel.toDoubleOrNull(), endCondition, endNote)
             }.onSuccess {
