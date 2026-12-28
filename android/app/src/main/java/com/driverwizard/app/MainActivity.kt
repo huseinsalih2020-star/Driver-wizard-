@@ -206,8 +206,12 @@ private fun DriverWizardApp(api: SupabaseApi) {
     Scaffold(topBar = {
         TopAppBar(title = { Text("Driver-wizard · السائق") }, actions = {
             if (session != null) TextButton(onClick = {
-                context.stopService(Intent(context, DriverLocationService::class.java))
-                session = null; activeShift = null; password = ""; message = "تم تسجيل الخروج"
+                if (activeShift != null) {
+                    message = "لا يمكن تسجيل الخروج أثناء وردية مفتوحة. أنهِ الوردية أولًا حتى لا يتوقف تتبع GPS."
+                } else {
+                    context.stopService(Intent(context, DriverLocationService::class.java))
+                    session = null; password = ""; message = "تم تسجيل الخروج"
+                }
             }) { Text("خروج") }
         })
     }) { padding ->
@@ -276,9 +280,16 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         }
                         Field("التاريخ (YYYY-MM-DD)", date) { date = it }
                         if (kind == "c") {
-                            ChoiceField("مصدر العهدة", listOf("ow", "cl", "dr", "ot"), source) { source = it }
+                            ChoiceField("مصدر العهدة", listOf("ow", "cl", "dr", "ot"), source) {
+                                source = it
+                                sourceName = ""
+                            }
                             Text(when (source) { "ow" -> "الشركة"; "cl" -> "عميل"; "dr" -> "سائق آخر"; else -> "جهة أخرى" })
-                            if (source != "ow") Field("اسم العميل أو السائق أو الجهة", sourceName) { sourceName = it }
+                            if (source == "cl") {
+                                ChoiceField("اسم العميل", clients, sourceName) { sourceName = it }
+                            } else if (source != "ow") {
+                                Field(if (source == "dr") "اسم السائق (مطابق للسجل)" else "اسم الجهة", sourceName) { sourceName = it }
+                            }
                         } else ChoiceField("بند المصروف", expenses, expense) { expense = it }
                         Field("المبلغ بالجنيه", amount) { amount = it }
                         Field("ملاحظة", note) { note = it }
