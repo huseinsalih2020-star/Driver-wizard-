@@ -16,7 +16,7 @@ alter sequence public.shipments_serial_seq owned by public.shipments.serial;
 alter table public.shipments
   alter column serial set default nextval('public.shipments_serial_seq');
 
-create or replace function public.assign_shipment_serial()
+create or replace function private.assign_shipment_serial()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -27,12 +27,12 @@ begin
 end;
 $$;
 
-revoke all on function public.assign_shipment_serial() from public, anon, authenticated;
+revoke all on function private.assign_shipment_serial() from public, anon, authenticated;
 
 drop trigger if exists shipments_assign_serial on public.shipments;
 create trigger shipments_assign_serial
 before insert on public.shipments
-for each row execute function public.assign_shipment_serial();
+for each row execute function private.assign_shipment_serial();
 
 grant usage, select on sequence public.shipments_serial_seq to authenticated;
 
