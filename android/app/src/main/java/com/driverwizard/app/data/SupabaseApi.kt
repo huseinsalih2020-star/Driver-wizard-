@@ -14,6 +14,8 @@ import java.text.Normalizer
 
 data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String)
 
+class SupabaseApiException(val statusCode: Int, message: String) : IllegalStateException(message)
+
 class SupabaseApi {
     companion object {
         const val BASE_URL = "https://glxujojoexpufkigxmrz.supabase.co"
@@ -50,7 +52,7 @@ class SupabaseApi {
         if (!response.status.isSuccess()) {
             val reason = runCatching { codec.parseToJsonElement(responseText).jsonObject.string("message") }.getOrNull()
                 ?: "HTTP ${response.status.value}: ${responseText.take(220)}"
-            throw IllegalStateException(reason)
+            throw SupabaseApiException(response.status.value, reason)
         }
         return responseText
     }
@@ -135,9 +137,10 @@ class SupabaseApi {
             Parameters.build { append("id", "eq.$shiftId"); append("ended_at", "is.null") }, body, "return=minimal")
     }
 
-    suspend fun insertLedger(session: DriverSession, kind: String, date: String, amount: Double, note: String?, source: String?, sourceName: String?, expense: String?) {
+    fun ledgerPayload(session: DriverSession, kind: String, date: String, amount: Double, note: String?, source: String?, sourceName: String?, expense: String?, requestId: String): String {
         val driver = session.driverName ?: error("حساب السائق غير مرتبط")
         val row = buildJsonObject {
+            put("client_request_id", requestId)
             put("entry_date", date); put("kind", kind); put("driver", driver); put("amount", amount)
             if (!note.isNullOrBlank()) put("note", note)
             if (kind == "c") {
@@ -148,16 +151,34 @@ class SupabaseApi {
                 if (sourceType == "ot" && !sourceName.isNullOrBlank()) put("charge_name", sourceName)
             } else put("expense_item", expense ?: error("اختر بند المصروف"))
         }
-        request(HttpMethod.Post, "rest/v1/ledger", session.accessToken, body = JsonArray(listOf(row)), prefer = "return=minimal")
+        return row.toString()
     }
 
-    suspend fun insertShipment(session: DriverSession, date: String, client: String, vehicle: String, item: String, trips: Int, cubic: Double, price: Double) {
+    suspend fun insertLedger(session: DriverSession, kind: String, date: String, amount: Double, note: String?, source: String?, sourceName: String?, expense: String?, requestId: String) {
+        val payload = ledgerPayload(session, kind, date, amount, note, source, sourceName, expense, requestId)
+        request(HttpMethod.Post, "rest/v1/ledger", session.accessToken, body = JsonArray(listOf(codec.parseToJsonElement(payload))), prefer = "return=minimal")
+    }
+
+    fun shipmentPayload(session: DriverSession, date: String, client: String, vehicle: String, item: String, trips: Int, cubic: Double, price: Double, requestId: String): String {
         val driver = session.driverName ?: error("حساب السائق غير مرتبط")
-        val row = buildJsonObject {
+        return buildJsonObject {
+            put("client_request_id", requestId)
             put("ship_date", date); put("client", client); put("item", item); put("driver", driver)
             put("vehicle", vehicle); put("trips", trips); put("cubic", cubic); put("price", price)
-        }
-        request(HttpMethod.Post, "rest/v1/shipments", session.accessToken, body = JsonArray(listOf(row)), prefer = "return=minimal")
+        }.toString()
+    }
+
+    suspend fun insertShipment(session: DriverSession, date: String, client: String, vehicle: String, item: String, trips: Int, cubic: Double, price: Double, requestId: String) {
+        val payload = shipmentPayload(session, date, client, vehicle, item, trips, cubic, price, requestId)
+        request(HttpMethod.Post, "rest/v1/shipments", session.accessToken, body = JsonArray(listOf(codec.parseToJsonElement(payload))), prefer = "return=minimal")
+    }
+
+    suspend fun insertIdempotent(token: String, table: String, payload: String) {
+        require(table == "ledger" || table == "shipments")
+        request(HttpMethod.Post, "rest/v1/$table", token,
+            query = Parameters.build { append("on_conflict", "client_request_id") },
+            body = JsonArray(listOf(codec.parseToJsonElement(payload))),
+            prefer = "resolution=ignore-duplicates,return=minimal")
     }
 
     suspend fun insertLocation(token: String, shiftId: String, driver: String, lat: Double, lon: Double,
