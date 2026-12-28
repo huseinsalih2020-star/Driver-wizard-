@@ -3,6 +3,7 @@ import { Script } from "node:vm";
 import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228000123_consolidate_ledger_insert_policy.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -53,5 +54,11 @@ assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sig
 assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
 assert.doesNotMatch(html, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
 assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
+
+assert.match(driverRlsMigration, /create policy editors_insert on public\\.ledger[\\s\\S]*?for insert to authenticated/i, "Ledger must use the consolidated authenticated INSERT policy.");
+assert.match(driverRlsMigration, /driver = \\(select private\\.my_driver\\(\\)\\)/, "Driver inserts must be bound to the authenticated driver's linked identity.");
+assert.match(driverRlsMigration, /created_by = \\(select auth\\.uid\\(\\)\\)/, "Driver inserts must be bound to the authenticated user ID.");
+assert.match(driverRlsMigration, /kind = 'c'[\\s\\S]*?kind = 'x'/, "Driver policy must allow only the custody and expense entry shapes.");
+assert.doesNotMatch(driverRlsMigration, /create policy driver_portal_insert/i, "Do not add a second permissive ledger INSERT policy.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
