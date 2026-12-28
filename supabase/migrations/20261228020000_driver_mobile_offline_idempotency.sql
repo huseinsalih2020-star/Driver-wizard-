@@ -15,7 +15,7 @@ create unique index if not exists ledger_client_request_id_uidx
 
 create unique index if not exists shipments_client_request_id_uidx
   on public.shipments (client_request_id)
-  where client_request_id is not null;
+;
 
 comment on column public.ledger.client_request_id is
   'Device-generated idempotency key for safe mobile offline synchronization.';
