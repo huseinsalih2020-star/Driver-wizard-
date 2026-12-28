@@ -867,18 +867,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  async function gpsAdminRefresh(){
   if(!(CU&&['owner','editor','viewer'].includes(CU.role))||tab!=='gps')return;
   const status=$('#gps-status');if(status)status.textContent='جارٍ تحديث المواقع…';
-  const q=await sb.from('driver_shifts').select('id,driver,vehicle,started_at,odometer_start').is('ended_at',null).order('started_at',{ascending:false});
+  const q=await sb.from('driver_shifts').select('id,driver,vehicle,started_at,odometer_start,ended_at').or('ended_at.is.null,started_at.gte.'+new Date(Date.now()-7*86400000).toISOString()).order('started_at',{ascending:false}).limit(200);
   if(q.error){if(status)status.textContent='تعذر تحميل الورديات: '+q.error.message;return}
   const shifts=q.data||[],ids=shifts.map(x=>x.id);let pts=[];
   if(ids.length){const p=await sb.from('driver_location_points').select('id,shift_id,driver,latitude,longitude,accuracy_m,speed_mps,heading_deg,captured_at').in('shift_id',ids).order('captured_at',{ascending:false}).limit(1500);if(p.error){if(status)status.textContent='تعذر تحميل المواقع: '+p.error.message;return}pts=p.data||[]}
   const latest=new Map();pts.forEach(p=>{if(!latest.has(p.shift_id))latest.set(p.shift_id,p)});
   const rows=$('#gps-rows');if(rows)rows.innerHTML=shifts.map(s=>{const p=latest.get(s.id),age=p?Math.max(0,Math.floor((Date.now()-new Date(p.captured_at).getTime())/60000)):null;
-   return '<tr><td>'+esc(s.driver)+'</td><td>'+esc(s.vehicle)+'</td><td>'+new Date(s.started_at).toLocaleString('ar-EG')+'</td><td>'+(p?esc(new Date(p.captured_at).toLocaleTimeString('ar-EG'))+' · '+(age===0?'الآن':age+' د'):'لم يصل موقع بعد')+'</td><td>'+(p&&p.accuracy_m!=null?Math.round(p.accuracy_m)+' م':'—')+'</td><td>'+(p?'<button class="b s" data-gps-route="'+esc(s.id)+'">عرض المسار</button>':'—')+'</td></tr>'}).join('')||'<tr><td colspan="6">لا توجد ورديات مفتوحة حاليًا.</td></tr>';
+   return '<tr><td>'+esc(s.driver)+'</td><td>'+esc(s.vehicle)+'</td><td>'+new Date(s.started_at).toLocaleString('ar-EG')+(s.ended_at?' · انتهت':' · مفتوحة')+'</td><td>'+(p?esc(new Date(p.captured_at).toLocaleTimeString('ar-EG'))+' · '+(age===0?'الآن':age+' د'):'لا توجد نقاط GPS')+'</td><td>'+(p&&p.accuracy_m!=null?Math.round(p.accuracy_m)+' م':'—')+'</td><td>'+(p?'<button class="b s" data-gps-route="'+esc(s.id)+'">عرض المسار</button>':'—')+'</td></tr>'}).join('')||'<tr><td colspan="6">لا توجد ورديات مفتوحة حاليًا.</td></tr>';
   if(status)status.textContent='الورديات المفتوحة: '+shifts.length+' · آخر فحص '+new Date().toLocaleTimeString('ar-EG');
   if(typeof L==='undefined'){if(status)status.textContent+=' · تعذر تحميل مكتبة الخريطة.';return}
   if(!gpsMap){gpsMap=L.map('gps-map').setView([30.0444,31.2357],7);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(gpsMap)}
   gpsMarkers.forEach(m=>gpsMap.removeLayer(m));gpsMarkers=[];
-  pts.filter(p=>latest.get(p.shift_id)===p).forEach(p=>{const sh=shifts.find(s=>s.id===p.shift_id);const m=L.marker([p.latitude,p.longitude]).addTo(gpsMap).bindPopup('<b>'+esc(p.driver)+'</b><br>'+esc(sh?.vehicle||'')+'<br>'+new Date(p.captured_at).toLocaleString('ar-EG'));gpsMarkers.push(m)});
+  pts.filter(p=>latest.get(p.shift_id)===p&&shifts.some(s=>s.id===p.shift_id&&!s.ended_at)).forEach(p=>{const sh=shifts.find(s=>s.id===p.shift_id);const m=L.marker([p.latitude,p.longitude]).addTo(gpsMap).bindPopup('<b>'+esc(p.driver)+'</b><br>'+esc(sh?.vehicle||'')+'<br>'+new Date(p.captured_at).toLocaleString('ar-EG'));gpsMarkers.push(m)});
   if(gpsMarkers.length)gpsMap.fitBounds(L.featureGroup(gpsMarkers).getBounds().pad(0.2));else gpsMap.setView([30.0444,31.2357],7);
   setTimeout(()=>gpsMap&&gpsMap.invalidateSize(),100);
  }
