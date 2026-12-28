@@ -44,8 +44,9 @@ class DriverLocationService : Service(), LocationListener {
         startForeground(NOTIFICATION_ID, notification())
         try {
             manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            manager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15_000L, 0f, this, Looper.getMainLooper())
-            manager?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000L, 0f, this, Looper.getMainLooper())
+            // One GPS provider, at most one update per minute. Avoid parallel network-provider
+            // callbacks, which can duplicate points and increase battery/API usage.
+            manager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 60_000L, 0f, this, Looper.getMainLooper())
         } catch (_: SecurityException) {
             stopSelf()
         } catch (_: Exception) {
@@ -56,7 +57,7 @@ class DriverLocationService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
-        if (now - lastSent < 14_000L) return
+        if (now - lastSent < 60_000L) return
         lastSent = now
         scope.launch {
             runCatching {
