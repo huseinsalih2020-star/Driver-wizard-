@@ -52,7 +52,7 @@ assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advance
 assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.(?:select|update|delete)\s*\(/, "Driver portal must not read, update, or delete shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
-assert.match(driverPortal, /!expenseItems\.includes\(exp\)/, "Driver expenses must use an existing expense item.");
+assert.match(driverPortal, /!expenseItems\.some\(x=>O\(x\)===exp\)/, "Driver expenses must use an existing expense item.");
 assert.match(driverPortal, /driver-source/, "Driver custody entries must capture the source.");
 assert.match(driverPortal, /driver-shipment-client/, "Driver shipment entries must capture a customer.");
 assert.match(driverPortal, /driver-shipment-vehicle/, "Driver shipment entries must capture a vehicle.");
