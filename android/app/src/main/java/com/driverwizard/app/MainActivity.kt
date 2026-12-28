@@ -19,14 +19,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.driverwizard.app.data.DriverSession
-import com.driverwizard.app.data.DriverFormValidation
+import com.driverwizard.app.data.DriverFormValidation\nimport com.driverwizard.app.data.DriverOutboxStore\nimport com.driverwizard.app.data.DriverSessionVault\nimport com.driverwizard.app.data.SupabaseApiException\nimport com.driverwizard.app.sync.DriverSyncScheduler
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.location.DriverLocationService
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.time.LocalDate
+import java.time.LocalDate\nimport java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private val api = SupabaseApi()
@@ -72,7 +72,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
     var endFuel by remember { mutableStateOf("") }
     var endCondition by remember { mutableStateOf("") }
     var endNote by remember { mutableStateOf("") }
-    var consent by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }\n    var pendingCount by remember { mutableIntStateOf(0) }\n    val sessionVault = remember { DriverSessionVault(context) }\n    val outbox = remember { DriverOutboxStore(context) }\n\n    fun refreshPendingCount() { pendingCount = outbox.count() }
 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         message = if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
@@ -136,10 +136,20 @@ private fun DriverWizardApp(api: SupabaseApi) {
             runCatching {
                 DriverFormValidation.ledgerError(kind, date, amount, source, sourceName, expense, note)?.let { error(it) }
                 val value = amount.toDoubleOrNull() ?: error("أدخل مبلغًا صحيحًا")
-                api.insertLedger(s, kind, date, value, note, source, sourceName, expense)
+                val requestId = UUID.randomUUID().toString()
+                try {
+                    api.insertLedger(s, kind, date, value, note, source, sourceName, expense, requestId)
+                    message = "تم تسجيل الحركة بنجاح"
+                } catch (error: Exception) {
+                    if (error is SupabaseApiException) throw error
+                    val payload = api.ledgerPayload(s, kind, date, value, note, source, sourceName, expense, requestId)
+                    outbox.enqueue(requestId, "ledger", payload)
+                    DriverSyncScheduler.enqueue(context)
+                    refreshPendingCount()
+                    message = "تم حفظ الحركة على الجهاز وستتم مزامنتها تلقائيًا عند عودة الإنترنت"
+                }
             }.onSuccess {
                 amount = ""; note = ""; sourceName = ""
-                message = "تم تسجيل الحركة بنجاح"
             }.onFailure { message = it.message ?: "تعذر تسجيل الحركة" }
             busy = false
         }
@@ -154,9 +164,20 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 val count = trips.toIntOrNull() ?: error("أدخل عدد النقلات")
                 val volume = cubic.toDoubleOrNull() ?: error("أدخل الكمية بالمتر المكعب")
                 val rate = price.toDoubleOrNull() ?: error("أدخل سعر المتر")
-                api.insertShipment(s, date, client, vehicle, item, count, volume, rate)
+                val requestId = UUID.randomUUID().toString()
+                try {
+                    api.insertShipment(s, date, client, vehicle, item, count, volume, rate, requestId)
+                    message = "تم تسجيل الشحنة بنجاح"
+                } catch (error: Exception) {
+                    if (error is SupabaseApiException) throw error
+                    val payload = api.shipmentPayload(s, date, client, vehicle, item, count, volume, rate, requestId)
+                    outbox.enqueue(requestId, "shipments", payload)
+                    DriverSyncScheduler.enqueue(context)
+                    refreshPendingCount()
+                    message = "تم حفظ الشحنة على الجهاز وستتم مزامنتها تلقائيًا عند عودة الإنترنت"
+                }
             }.onSuccess {
-                message = "تم تسجيل الشحنة بنجاح"; trips = "1"; cubic = ""; price = ""
+                trips = "1"; cubic = ""; price = ""
             }.onFailure { message = it.message ?: "تعذر تسجيل الشحنة" }
             busy = false
         }
@@ -229,7 +250,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                     Text(if (busy) "جارٍ الدخول..." else "دخول")
                 }
             } else {
-                Text("مرحبًا ${session?.driverName.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
+                Text("مرحبًا ${session?.driverName.orEmpty()}", style = MaterialTheme.typography.headlineSmall)\n                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "كل العمليات متزامنة" else "$pendingCount عملية بانتظار المزامنة"); OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = page == "entry", onClick = { page = "entry" }, label = { Text("العهد والمصروفات") })
                     FilterChip(selected = page == "shipment", onClick = { page = "shipment" }, label = { Text("الشحنات") })
