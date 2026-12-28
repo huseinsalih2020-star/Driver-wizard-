@@ -51,7 +51,7 @@ class DriverLocationService : Service(), LocationListener {
         } catch (_: Exception) {
             stopSelf()
         }
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
 
     override fun onLocationChanged(location: Location) {
