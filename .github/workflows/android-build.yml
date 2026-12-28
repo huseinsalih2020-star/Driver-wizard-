@@ -69,14 +69,28 @@ jobs:
               exit 1
             fi
           done
-          # Decode the PKCS12 keystore. GNU base64 ignores line breaks after whitespace removal.
+          # Accept the raw OpenSSL output even if a terminal prompt/command was copied with it.
           KEYSTORE_PATH="$RUNNER_TEMP/driver-wizard-release.p12"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH" || {
-            echo "::error::Keystore secret is not valid Base64. Recreate ANDROID_KEYSTORE_BASE64 from the .p12 file using: openssl base64 -A -in driver-wizard-release.p12"
-            exit 1
-          }
+          python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["ANDROID_KEYSTORE_BASE64"].strip()
+          match = re.search(r"MII[A-Za-z0-9+/=_-]*", raw, re.S)
+          if not match:
+              sys.exit("::error::No PKCS12 Base64 payload found in ANDROID_KEYSTORE_BASE64.")
+          encoded = re.sub(r"[^A-Za-z0-9+/=_-]", "", match.group(0)).replace("-", "+").replace("_", "/")
+          encoded = encoded.rstrip("=")
+          encoded += "=" * ((4 - len(encoded) % 4) % 4)
+          try:
+              data = base64.b64decode(encoded, validate=True)
+          except Exception:
+              sys.exit("::error::ANDROID_KEYSTORE_BASE64 cannot be decoded. Replace it with the complete output of openssl base64 -A.")
+          if not data or data[0] != 0x30:
+              sys.exit("::error::Decoded file is not a PKCS12 container. Recreate the Base64 secret from the .p12 file.")
+          with open(os.environ["RUNNER_TEMP"] + "/driver-wizard-release.p12", "wb") as f:
+              f.write(data)
+          PY
           if [[ ! -s "$KEYSTORE_PATH" ]]; then
-            echo "::error::Decoded keystore is empty. Replace ANDROID_KEYSTORE_BASE64 with the complete Base64 output for the .p12 file."
+            echo "::error::Decoded keystore is empty."
             exit 1
           fi
           # Validate PKCS12 password and alias before Gradle starts.
