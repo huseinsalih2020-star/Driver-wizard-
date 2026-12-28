@@ -700,13 +700,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   showSource();showShipmentLookups();
   async function ensureLookup(table,column,value,known){
    const clean=value.trim();if(!clean)throw new Error('أدخل الاسم المطلوب.');
-   if(known.includes(clean))return clean;
+   const syncOption=()=>{
+    if(!known.some(x=>O(x)===clean))known.push(S(clean));
+    const ids=table==='clients'?['#driver-source-client','#driver-shipment-client']:['#driver-shipment-vehicle'];
+    ids.forEach(id=>{const sel=$(id);if(!sel||[...sel.options].some(o=>o.value===clean))return;const opt=document.createElement('option');opt.value=clean;opt.textContent=clean;const marker=sel.querySelector('option[value="__new"]');if(marker)sel.insertBefore(opt,marker);else sel.appendChild(opt)});
+   };
+   if(known.some(x=>O(x)===clean)){syncOption();return clean}
    const ins=await sb.from(table).insert({[column]:clean});
    if(ins.error){
-    if(ins.error.code==='23505'){const chk=await sb.from(table).select(column).eq(column,clean).maybeSingle();if(chk.data)return clean}
+    if(ins.error.code==='23505'){const chk=await sb.from(table).select(column).eq(column,clean).maybeSingle();if(chk.data){syncOption();return clean}}
     throw ins.error;
    }
-   known.push(clean);return clean;
+   syncOption();return clean;
   }
   $('#driver-entry-form').addEventListener('submit',async e=>{
    e.preventDefault();
