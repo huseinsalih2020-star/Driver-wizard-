@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228000310_allow_server_stamped_driver_entries.sql", import.meta.url), "utf8");
 const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/20261228021500_driver_shipment_entry.sql", import.meta.url), "utf8");
+const driverCustodySourceMigration = readFileSync(new URL("../supabase/migrations/20261228001155_driver_custody_source.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -60,6 +61,8 @@ assert.match(driverShipmentMigration, /driver = \(select private\.my_driver\(\)\
 assert.match(driverShipmentMigration, /create policy drivers_read_clients/i, "Drivers must be able to select registered clients.");
 assert.match(driverShipmentMigration, /create policy drivers_read_vehicles/i, "Drivers must be able to select registered vehicles.");
 assert.match(driverShipmentMigration, /shipments_assign_serial/i, "Shipment serials must be generated centrally.");
+assert.match(driverCustodySourceMigration, /source_type = any \(array\['ow'::text, 'cl'::text, 'dr'::text, 'ot'::text\]\)/i, "Driver custody source must support company, client, driver, and other.");
+assert.match(driverCustodySourceMigration, /created_by = \(select auth\.uid\(\)\)/, "Custody entries must remain bound to the authenticated user.");
 assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
 assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
 assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
