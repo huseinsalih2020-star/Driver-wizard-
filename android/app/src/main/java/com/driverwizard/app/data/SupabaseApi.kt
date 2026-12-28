@@ -40,7 +40,7 @@ class SupabaseApi {
     ): String {
         val response = http.request("$BASE_URL/$path") {
             this.method = method
-            url { query.forEach { key, value -> parameters.append(key, value) } }
+            url { query.names().forEach { key -> query.getAll(key).orEmpty().forEach { value -> parameters.append(key, value) } } }
             header("apikey", PUBLISHABLE_KEY)
             if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
             if (prefer != null) header("Prefer", prefer)
