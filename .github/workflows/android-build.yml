@@ -69,9 +69,20 @@ jobs:
               exit 1
             fi
           done
-          KEYSTORE_PATH="$RUNNER_TEMP/driver-wizard-release.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          # GitHub secret values may contain copied line breaks; remove whitespace before decoding.
+          KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
+          if [[ -z "$KEYSTORE_B64" ]] || ! [[ "$KEYSTORE_B64" =~ ^[A-Za-z0-9+/]*={0,2}$ ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64. Recreate it with: openssl base64 -A -in driver-wizard-release.p12"
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/driver-wizard-release.p12"
+          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"; then
+            echo "::error::Could not decode ANDROID_KEYSTORE_BASE64"
+            exit 1
+          fi
           test -s "$KEYSTORE_PATH"
+          # Verify the uploaded file is a readable PKCS12 keystore and contains the requested alias.
+          keytool -list -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
@@ -89,4 +100,4 @@ jobs:
           retention-days: 30
       - name: Remove temporary signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/driver-wizard-release.jks"
+        run: rm -f "$RUNNER_TEMP/driver-wizard-release.p12"
