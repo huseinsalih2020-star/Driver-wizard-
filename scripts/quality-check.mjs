@@ -55,11 +55,11 @@ assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful lo
 assert.doesNotMatch(html, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
 assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
 
-assert.match(driverRlsMigration, /create policy editors_insert on public\\.ledger[\\s\\S]*?for insert to authenticated/i, "Ledger must use the consolidated authenticated INSERT policy.");
-assert.match(driverRlsMigration, /driver = \\(select private\\.my_driver\\(\\)\\)/, "Driver inserts must be bound to the authenticated driver's linked identity.");
-assert.match(driverRlsMigration, /created_by = \\(select auth\\.uid\\(\\)\\)/, "Driver inserts must be bound to the authenticated user ID.");
-assert.doesNotMatch(driverRlsMigration, /entered_by\\s*=/, "The BEFORE INSERT trigger owns entered_by stamping; do not check it before trigger execution.");
-assert.match(driverRlsMigration, /kind = 'c'[\\s\\S]*?kind = 'x'/, "Driver policy must allow only the custody and expense entry shapes.");
+assert.match(driverRlsMigration, /create policy editors_insert on public\.ledger[\s\S]*?for insert to authenticated/i, "Ledger must use the consolidated authenticated INSERT policy.");
+assert.match(driverRlsMigration, /driver = \(select private\.my_driver\(\)\)/, "Driver inserts must be bound to the authenticated driver's linked identity.");
+assert.match(driverRlsMigration, /created_by = \(select auth\.uid\(\)\)/, "Driver inserts must be bound to the authenticated user ID.");
+assert.doesNotMatch(driverRlsMigration, /entered_by\s*=/, "The BEFORE INSERT trigger owns entered_by stamping; do not check it before trigger execution.");
+assert.match(driverRlsMigration, /kind = 'c'[\s\S]*?kind = 'x'/, "Driver policy must allow only the custody and expense entry shapes.");
 assert.doesNotMatch(driverRlsMigration, /create policy driver_portal_insert/i, "Do not add a second permissive ledger INSERT policy.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
