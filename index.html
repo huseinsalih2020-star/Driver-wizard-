@@ -657,7 +657,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
   if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
   const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  const opts=a=>a.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');
+  const opts=a=>a.map(x=>'<option value="'+safe(O(x))+'">'+safe(O(x))+'</option>').join('');
   const expenseOpts=opts(expenseItems),clientOpts=opts(st.m.cl),vehicleOpts=opts(st.m.car);
   $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد والمصروفات والشحنات فقط</div><p><b>'+safe(CU.driver_name)+'</b></p></section>'+
    '<section class="driver-panel"><h2>تسجيل حركة جديدة</h2><form id="driver-entry-form" class="driver-form">'+
@@ -725,7 +725,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
      let clientName=shipmentClient.value,vehicleName=shipmentVehicle.value;
      if(clientName==='__new')clientName=await ensureLookup('clients','name',$('#driver-shipment-client-new').value,st.m.cl);
      if(vehicleName==='__new')vehicleName=await ensureLookup('vehicles','plate',$('#driver-shipment-vehicle-new').value,st.m.car);
-     if(!clientName||clientName==='__new'||!st.m.cl.includes(clientName)||!vehicleName||vehicleName==='__new'||!st.m.car.includes(vehicleName)){msg.textContent='اختر عميلًا وسيارة أو أضف اسمًا جديدًا.';return}
+     if(!clientName||clientName==='__new'||!st.m.cl.some(x=>O(x)===clientName)||!vehicleName||vehicleName==='__new'||!st.m.car.some(x=>O(x)===vehicleName)){msg.textContent='اختر عميلًا وسيارة أو أضف اسمًا جديدًا.';return}
      const row={ship_date:date,client:clientName,item:$('#driver-shipment-item').value,driver:CU.driver_name,vehicle:vehicleName,trips:tripsValue,cubic:cubicValue,price:priceValue};
      const res=await sb.from('shipments').insert(row);if(res.error)throw res.error;
      msg.textContent='تم تسجيل الشحنة بنجاح.';toast('تم تسجيل الشحنة بنجاح.');
@@ -747,8 +747,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
      }
      row.source_type=src;row.source_name=src==='ow'?null:name;row.charge=src==='ow'?'ow':src==='ot'?'ot':'s';row.charge_name=src==='ot'?name:null;
     }else{
-     const exp=$('#driver-expense-item').value;if(!expenseItems.includes(exp)){msg.textContent='اختر بند مصروف من القائمة.';return}
-     row.expense_item=exp;
+     const exp=$('#driver-expense-item').value;if(!expenseItems.some(x=>O(x)===exp)){msg.textContent='اختر بند مصروف من القائمة.';return}
+     row.expense_item=O(exp);
     }
     const res=await sb.from('ledger').insert(row);if(res.error)throw res.error;
     amountInput.value='';$('#driver-note').value='';
