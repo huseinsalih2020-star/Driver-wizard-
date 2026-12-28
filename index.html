@@ -506,10 +506,9 @@ async function run(fn,m){if(!canWrite())return toast('صلاحيات حسابك 
 const lastPrice=(cl,it)=>{let b;for(const r of st.ship)if(r[1]===cl&&r[3]===it&&r[9]>0&&(!b||r[0]>=b[0]))b=r;return b?b[9]:0};
 function priceHint(){const a=$('#a6');if(!a)return;const p=lastPrice($('#a7').value,$('#a1').value);a.placeholder=p||'مطلوب';$('#ph').textContent=p?`لو تركت سعر المتر فارغًا يُستخدم ${p} ج.م (آخر سعر لهذا العميل وهذا الصنف).`:'لا يوجد سعر سابق لهذا العميل وهذا الصنف، اكتب سعر المتر.'}
 function add(){const g=i=>$('#a'+i).value,it=g(1),p=+g(6)||lastPrice(g(7),it);
- if(!g(0)||!g(2)||!g(3)||!g(7)||!(+g(4)>0)||!(+g(5)>0))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
+ if(!validDate(g(0))||!g(2)||!g(3)||!g(7)||!positiveFinite(g(4))||!positiveFinite(g(5)))return toast('أكمل التاريخ والسائق والسيارة والعميل والنقلات والتكعيب');
  if(!Number.isFinite(p)||p<=0)return toast('اكتب سعر متر صحيحًا أكبر من صفر');
- const sr=Math.max(0,...st.ship.map(r=>r[4]))+1,save1=()=>
- run(async()=>{const x=await sb.from('shipments').insert(OR({serial:sr,ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:p}));if(x.error)throw x.error;const n=$('#a4'),c=$('#a6');if(n)n.value=1;if(c)c.value=''},'أُضيفت الشحنة رقم '+sr);
+ const save1=()=>run(async()=>{const x=await sb.from('shipments').insert(OR({ship_date:g(0),client:g(7),item:it,driver:g(2),vehicle:g(3),trips:+g(4),cubic:+g(5),price:p})).select('serial').single();if(x.error)throw x.error;const n=$('#a4'),c=$('#a6');if(n)n.value=1;if(c)c.value=''},'أُضيفت الشحنة بنجاح');
  const same=st.ship.find(r=>r[0]===g(0)&&r[1]===g(7)&&r[3]===it&&r[5]===g(2)&&r[6]===g(3));
  if(same)return confirmBox(`توجد شحنة مشابهة برقم ${same[4]} (نفس التاريخ والعميل والصنف والسائق والسيارة). هل تريد إضافتها مرة أخرى؟`,save1,'إضافة على أي حال');
  save1()}
@@ -630,7 +629,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
 <script>
 /* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */
 (()=>{
- const css='body[data-role="driver"] #nv,body[data-role="driver"] #al,body[data-role="driver"] #th,body[data-role="driver"] #pr,body[data-role="driver"] #rf,body[data-role="driver"] #sy,body[data-role="driver"] #rg{display:none!important}body[data-role="driver"] #v{max-width:760px}body[data-role="driver"] .driver-panel{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px;margin:12px 0}body[data-role="driver"] .driver-form{display:grid;gap:12px}body[data-role="driver"] .driver-form label{display:grid;gap:5px;color:var(--mut);font-size:13px}body[data-role="driver"] .driver-form input,body[data-role="driver"] .driver-form select{width:100%;min-height:44px}body[data-role="driver"] .driver-type{display:flex;gap:8px}body[data-role="driver"] .driver-type button{flex:1;min-height:44px}';
+ const css='body[data-role="driver"] #nv,body[data-role="driver"] #al,body[data-role="driver"] #th,body[data-role="driver"] #pr,body[data-role="driver"] #rf,body[data-role="driver"] #sy,body[data-role="driver"] #rg{display:none!important}body[data-role="driver"] #v{max-width:760px}body[data-role="driver"] .driver-panel{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px;margin:12px 0}body[data-role="driver"] .driver-form{display:grid;gap:12px}body[data-role="driver"] .driver-form label{display:grid;gap:5px;color:var(--mut);font-size:13px}body[data-role="driver"] .driver-form input,body[data-role="driver"] .driver-form select{width:100%;min-height:44px}body[data-role="driver"] .driver-type{display:flex;gap:8px;flex-wrap:wrap}body[data-role="driver"] .driver-type button{flex:1 1 110px;min-height:44px}';
  const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
  let expenseItems=[],driverPortalReady=false,driverPortalError='';
  const loadAllOriginal=loadAll;
@@ -640,13 +639,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   if(!CU.driver_name){driverPortalError='لم يتم ربط هذا الحساب بسائق.';throw new Error(driverPortalError)}
   const pair=await Promise.all([
    sb.from('drivers').select('name').eq('name',CU.driver_name).maybeSingle(),
-   sb.from('expense_items').select('name,sort_order').order('sort_order')
+   sb.from('expense_items').select('name,sort_order').order('sort_order'),
+   sb.from('clients').select('name').order('name'),
+   sb.from('vehicles').select('plate').order('plate')
   ]);
   if(pair[0].error){driverPortalError=errMsg(pair[0].error);throw pair[0].error}
   if(!pair[0].data){driverPortalError='اسم السائق المرتبط غير موجود في سجل السائقين.';throw new Error(driverPortalError)}
-  if(pair[1].error){driverPortalError=errMsg(pair[1].error);throw pair[1].error}
+  for(let i=1;i<4;i++)if(pair[i].error){driverPortalError=errMsg(pair[i].error);throw pair[i].error}
   expenseItems=(pair[1].data||[]).map(x=>S(x.name));
-  st=fresh();st.m={dr:[CU.driver_name],car:[],cl:[],ex:expenseItems.slice()};
+  st=fresh();st.m={dr:[CU.driver_name],ex:expenseItems.slice(),cl:(pair[2].data||[]).map(x=>S(x.name)),car:(pair[3].data||[]).map(x=>S(x.plate))};
   st.ship=[];st.led=[];st.pay=[];st.inp={};st.adv={};driverPortalReady=true;
  };
  const renderOriginal=render;
@@ -655,32 +656,99 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   document.body.dataset.role='driver';$('#nv').hidden=true;
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
   if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
-  const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const opts=expenseItems.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');
-  $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد المستلمة والمصروفات فقط</div><p><b>'+safe(CU.username)+'</b></p></section>'+
+  const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const opts=a=>a.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');
+  const expenseOpts=opts(expenseItems),clientOpts=opts(st.m.cl),vehicleOpts=opts(st.m.car);
+  $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد والمصروفات والشحنات فقط</div><p><b>'+safe(CU.driver_name)+'</b></p></section>'+
    '<section class="driver-panel"><h2>تسجيل حركة جديدة</h2><form id="driver-entry-form" class="driver-form">'+
-   '<div class="driver-type"><button type="button" class="b" id="driver-custody" aria-pressed="true">عهدة مستلمة</button><button type="button" class="b s" id="driver-expense" aria-pressed="false">مصروف</button></div>'+
+   '<div class="driver-type"><button type="button" class="b" id="driver-custody" aria-pressed="true">عهدة مستلمة</button><button type="button" class="b s" id="driver-expense" aria-pressed="false">مصروف</button><button type="button" class="b s" id="driver-shipment" aria-pressed="false">شحنة عميل</button></div>'+
    '<label>التاريخ<input id="driver-date" type="date" value="'+today()+'" required></label>'+
-   '<div id="driver-expense-field" hidden><label>بند المصروف<select id="driver-expense-item" required><option value="">اختر بندًا موجودًا</option>'+opts+'</select></label></div>'+
-   '<label>المبلغ بالجنيه<input id="driver-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label>'+
-   '<label>ملاحظة (اختياري)<input id="driver-note" type="text" maxlength="500" dir="auto"></label>'+
-   '<p class="sub">سيتم تسجيل الحركة باسمك فقط. لا يمكنك اختيار سائق آخر أو تعديل الحركة بعد تسجيلها.</p>'+
-   '<button class="b" id="driver-submit" type="submit">تسجيل الحركة</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>';
+   '<div id="driver-custody-fields"><label>من أين تم تحصيل العهدة؟<select id="driver-source"><option value="ow">الشركة</option><option value="cl">عميل</option><option value="dr">سائق آخر</option><option value="ot">جهة أخرى</option></select></label>'+
+   '<div id="driver-source-client-field" hidden><label>العميل<select id="driver-source-client"><option value="">اختر عميلًا</option>'+clientOpts+'<option value="__new">+ إضافة عميل جديد</option></select></label></div>'+
+   '<div id="driver-source-client-new-field" hidden><label>اسم العميل الجديد<input id="driver-source-client-new" maxlength="200" dir="auto"></label></div>'+
+   '<div id="driver-source-text-field" hidden><label id="driver-source-text-label">اسم الجهة<input id="driver-source-text" maxlength="200" dir="auto"></label></div></div>'+
+   '<div id="driver-expense-field" hidden><label>بند المصروف<select id="driver-expense-item"><option value="">اختر بندًا موجودًا</option>'+expenseOpts+'</select></label></div>'+
+   '<div id="driver-shipment-fields" hidden><label>العميل<select id="driver-shipment-client"><option value="">اختر عميلًا</option>'+clientOpts+'<option value="__new">+ إضافة عميل جديد</option></select></label>'+
+   '<div id="driver-shipment-client-new-field" hidden><label>اسم العميل الجديد<input id="driver-shipment-client-new" maxlength="200" dir="auto"></label></div>'+
+   '<label>السيارة<select id="driver-shipment-vehicle"><option value="">اختر سيارة</option>'+vehicleOpts+'<option value="__new">+ إضافة سيارة جديدة</option></select></label>'+
+   '<div id="driver-shipment-vehicle-new-field" hidden><label>رقم السيارة الجديدة<input id="driver-shipment-vehicle-new" maxlength="40" dir="auto"></label></div>'+
+   '<label>الصنف<select id="driver-shipment-item"><option value="رمل">رمل</option><option value="سن1">سن 1</option><option value="سن2">سن 2</option></select></label>'+
+   '<label>عدد النقلات<input id="driver-shipment-trips" type="number" min="1" step="1" value="1" inputmode="numeric"></label>'+
+   '<label>الكمية بالمتر المكعب<input id="driver-shipment-cubic" type="number" min="0.01" step="0.01" inputmode="decimal"></label>'+
+   '<label>سعر المتر بالجنيه<input id="driver-shipment-price" type="number" min="0.01" step="0.01" inputmode="decimal"></label>'+
+   '<p class="sub" id="driver-shipment-total">إجمالي قيمة الشحنة: 0.00 جنيه</p></div>'+
+   '<label id="driver-amount-field">المبلغ بالجنيه<input id="driver-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>'+
+   '<label id="driver-note-field">ملاحظة (اختياري)<input id="driver-note" type="text" maxlength="500" dir="auto"></label>'+
+   '<p class="sub">تُسجّل الحركة باسمك تلقائيًا. لا يمكنك تعديل الشحنات أو الحركات أو حذفها.</p>'+
+   '<button class="b" id="driver-submit" type="submit">تسجيل</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>';
   let kind='c';
-  const custody=$('#driver-custody'),expense=$('#driver-expense'),field=$('#driver-expense-field'),item=$('#driver-expense-item');
-  const choose=k=>{kind=k;custody.className=k==='c'?'b':'b s';expense.className=k==='x'?'b':'b s';custody.setAttribute('aria-pressed',String(k==='c'));expense.setAttribute('aria-pressed',String(k==='x'));field.hidden=k!=='x';item.required=k==='x'};
-  custody.onclick=()=>choose('c');expense.onclick=()=>choose('x');
+  const custody=$('#driver-custody'),expense=$('#driver-expense'),shipment=$('#driver-shipment');
+  const custodyFields=$('#driver-custody-fields'),expenseField=$('#driver-expense-field'),shipmentFields=$('#driver-shipment-fields');
+  const amountField=$('#driver-amount-field'),noteField=$('#driver-note-field'),amountInput=$('#driver-amount');
+  const source=$('#driver-source'),sourceClient=$('#driver-source-client');
+  const sourceClientField=$('#driver-source-client-field'),sourceClientNewField=$('#driver-source-client-new-field'),sourceTextField=$('#driver-source-text-field');
+  const shipmentClient=$('#driver-shipment-client'),shipmentVehicle=$('#driver-shipment-vehicle');
+  const shipmentClientNewField=$('#driver-shipment-client-new-field'),shipmentVehicleNewField=$('#driver-shipment-vehicle-new-field');
+  const trips=$('#driver-shipment-trips'),cubic=$('#driver-shipment-cubic'),price=$('#driver-shipment-price');
+  const showSource=()=>{sourceClientField.hidden=source.value!=='cl';sourceClientNewField.hidden=source.value!=='cl'||sourceClient.value!=='__new';sourceTextField.hidden=source.value!=='dr'&&source.value!=='ot';$('#driver-source-text-label').firstChild.textContent=source.value==='dr'?'اسم السائق الآخر':'اسم الجهة الأخرى'};
+  const showShipmentLookups=()=>{shipmentClientNewField.hidden=shipmentClient.value!=='__new';shipmentVehicleNewField.hidden=shipmentVehicle.value!=='__new'};
+  const updateTotal=()=>{$('#driver-shipment-total').textContent='إجمالي قيمة الشحنة: '+((Number(cubic.value)||0)*(Number(price.value)||0)).toFixed(2)+' جنيه'};
+  const choose=k=>{kind=k;custody.className=k==='c'?'b':'b s';expense.className=k==='x'?'b':'b s';shipment.className=k==='s'?'b':'b s';custody.setAttribute('aria-pressed',String(k==='c'));expense.setAttribute('aria-pressed',String(k==='x'));shipment.setAttribute('aria-pressed',String(k==='s'));custodyFields.hidden=k!=='c';expenseField.hidden=k!=='x';shipmentFields.hidden=k!=='s';amountField.hidden=k==='s';noteField.hidden=k==='s';amountInput.required=k!=='s';$('#driver-expense-item').required=k==='x';};
+  custody.onclick=()=>choose('c');expense.onclick=()=>choose('x');shipment.onclick=()=>choose('s');
+  source.onchange=showSource;sourceClient.onchange=showSource;shipmentClient.onchange=showShipmentLookups;shipmentVehicle.onchange=showShipmentLookups;
+  [trips,cubic,price].forEach(x=>x.addEventListener('input',updateTotal));
+  showSource();showShipmentLookups();
+  async function ensureLookup(table,column,value,known){
+   const clean=value.trim();if(!clean)throw new Error('أدخل الاسم المطلوب.');
+   if(known.includes(clean))return clean;
+   const ins=await sb.from(table).insert({[column]:clean});
+   if(ins.error){
+    if(ins.error.code==='23505'){const chk=await sb.from(table).select(column).eq(column,clean).maybeSingle();if(chk.data)return clean}
+    throw ins.error;
+   }
+   known.push(clean);return clean;
+  }
   $('#driver-entry-form').addEventListener('submit',async e=>{
    e.preventDefault();
-   const btn=$('#driver-submit'),msg=$('#driver-message'),date=$('#driver-date').value,amount=Number($('#driver-amount').value),note=$('#driver-note').value.trim(),exp=item.value;
-   if(!validDate(date)||!positiveFinite(amount)){msg.textContent='أدخل تاريخًا صحيحًا ومبلغًا أكبر من صفر.';return}
-   if(kind==='x'&&!expenseItems.includes(exp)){msg.textContent='اختر بندًا من القائمة الموجودة.';return}
-   btn.disabled=true;msg.textContent='جارٍ تسجيل الحركة...';
-   const row={entry_date:date,kind:kind,driver:CU.driver_name,amount:amount,note:note||null};
-   if(kind==='c'){row.source_type='ow';row.source_name=null;row.charge='ow';row.charge_name=null}else row.expense_item=exp;
+   const btn=$('#driver-submit'),msg=$('#driver-message'),date=$('#driver-date').value,note=$('#driver-note').value.trim();
+   if(!validDate(date)){msg.textContent='أدخل تاريخًا صحيحًا.';return}
+   btn.disabled=true;msg.textContent='جارٍ التسجيل...';
    try{
+    if(kind==='s'){
+     const tripsValue=Number(trips.value),cubicValue=Number(cubic.value),priceValue=Number(price.value);
+     if(!Number.isInteger(tripsValue)||tripsValue<=0||!positiveFinite(cubicValue)||!positiveFinite(priceValue)){msg.textContent='أدخل عدد نقلات صحيحًا وكمية وسعرًا أكبر من صفر.';return}
+     let clientName=shipmentClient.value,vehicleName=shipmentVehicle.value;
+     if(clientName==='__new')clientName=await ensureLookup('clients','name',$('#driver-shipment-client-new').value,st.m.cl);
+     if(vehicleName==='__new')vehicleName=await ensureLookup('vehicles','plate',$('#driver-shipment-vehicle-new').value,st.m.car);
+     if(!clientName||clientName==='__new'||!st.m.cl.includes(clientName)||!vehicleName||vehicleName==='__new'||!st.m.car.includes(vehicleName)){msg.textContent='اختر عميلًا وسيارة أو أضف اسمًا جديدًا.';return}
+     const row={ship_date:date,client:clientName,item:$('#driver-shipment-item').value,driver:CU.driver_name,vehicle:vehicleName,trips:tripsValue,cubic:cubicValue,price:priceValue};
+     const res=await sb.from('shipments').insert(row).select('serial').single();if(res.error)throw res.error;
+     msg.textContent='تم تسجيل الشحنة رقم '+res.data.serial+' بنجاح.';toast('تم تسجيل الشحنة رقم '+res.data.serial);
+     shipmentClient.value='';shipmentVehicle.value='';$('#driver-shipment-client-new').value='';$('#driver-shipment-vehicle-new').value='';trips.value='1';cubic.value='';price.value='';updateTotal();
+     return;
+    }
+    const amount=Number(amountInput.value);
+    if(!positiveFinite(amount)){msg.textContent='أدخل مبلغًا أكبر من صفر.';return}
+    const row={entry_date:date,kind:kind,driver:CU.driver_name,amount:amount,note:note||null};
+    if(kind==='c'){
+     const src=source.value;let name='';
+     if(src==='cl'){
+      name=sourceClient.value==='__new'?await ensureLookup('clients','name',$('#driver-source-client-new').value,st.m.cl):sourceClient.value;
+      if(!name||name==='__new'){msg.textContent='اختر عميلًا أو أضف عميلًا جديدًا.';return}
+     }else if(src==='dr'||src==='ot'){
+      name=$('#driver-source-text').value.trim();
+      if(!name){msg.textContent='اكتب اسم السائق أو الجهة.';return}
+      if(src==='dr'&&name===CU.driver_name){msg.textContent='لا يمكن اختيار نفس السائق كمصدر للعهدة.';return}
+     }
+     row.source_type=src;row.source_name=src==='ow'?null:name;row.charge=src==='ow'?'ow':src==='ot'?'ot':'s';row.charge_name=src==='ot'?name:null;
+    }else{
+     const exp=$('#driver-expense-item').value;if(!expenseItems.includes(exp)){msg.textContent='اختر بند مصروف من القائمة.';return}
+     row.expense_item=exp;
+    }
     const res=await sb.from('ledger').insert(row);if(res.error)throw res.error;
-    $('#driver-amount').value='';$('#driver-note').value='';if(kind==='x')item.value='';
+    amountInput.value='';$('#driver-note').value='';
+    if(kind==='x')$('#driver-expense-item').value='';
+    else{source.value='ow';sourceClient.value='';$('#driver-source-client-new').value='';$('#driver-source-text').value='';showSource()}
     msg.textContent='تم تسجيل الحركة بنجاح.';toast('تم تسجيل الحركة');
    }catch(err){msg.textContent=errMsg(err);toast(errMsg(err))}
    finally{btn.disabled=false}
