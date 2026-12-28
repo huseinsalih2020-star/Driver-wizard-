@@ -27,12 +27,33 @@ Native Android companion for the existing Driver-wizard system.
 - If a saved access token expires, sign in again to refresh the token available to the sync worker; pending rows remain on the device.
 
 ## Build
+
 Open this directory in Android Studio or run:
 
 ```bash
 gradle -p android :app:testDebugUnitTest
 gradle -p android :app:assembleDebug
 ```
+
+## Signed production Release
+
+The Release workflow uses the **existing app-signing keystore** so the APK can update installations signed with that same key.
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Add these four secrets (never put their values in source files or commits):
+   - `ANDROID_KEYSTORE_BASE64`: Base64 encoding of the existing `.jks` / `.keystore` file.
+   - `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+   - `ANDROID_KEY_ALIAS`: exact alias of the signing key.
+   - `ANDROID_KEY_PASSWORD`: password for that alias.
+3. On Windows PowerShell, generate the Base64 value locally with:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\\secure\\your-release-key.jks")) | Set-Clipboard
+   ```
+   Paste the clipboard contents only into the GitHub secret value field. Keep the original keystore and a secure backup outside GitHub.
+4. Open **Actions → Android Build → Run workflow**, select the `main` branch, set `build_release` to true, then run it.
+5. Download the `driver-wizard-android-release` artifact after the workflow succeeds.
+
+The workflow restores the key only on the temporary GitHub runner, builds the signed APK, uploads the artifact, and removes the temporary keystore. The signing secrets are not needed for Debug builds. If the original signing key is lost, a new key will not be compatible with updating existing installations.
 
 ## Release acceptance
 - Test with a dedicated driver account and designated test data.
