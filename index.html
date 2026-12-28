@@ -767,14 +767,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
 /* Driver shifts + consent-based mobile GPS. Location is collected only while a shift is open. */
 (()=>{
  const loadBase=loadAll, renderBase=render;
- let activeShift=null, gpsWatch=null, lastGpsSent=0, gpsAdminTimer=null, gpsMap=null, gpsMarkers=[], gpsRoute=null;
+ let activeShift=null, gpsWatch=null, lastGpsSent=0, lastGpsPosition=null, gpsAdminTimer=null, gpsMap=null, gpsMarkers=[], gpsRoute=null;
+ const distanceMeters=(a,b)=>{
+  const rad=x=>x*Math.PI/180, dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;
+  return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+ };
  const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
  const stopGps=()=>{if(gpsWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null};
  const setGpsStatus=m=>{const e=document.getElementById('driver-gps-status');if(e)e.textContent=m};
  async function sendPosition(pos, shift=activeShift){
   if(!shift)return;
-  const now=Date.now();if(now-lastGpsSent<15000)return;lastGpsSent=now;
+  const now=Date.now();if(now-lastGpsSent<60000)return;
   const c=pos.coords;
+  if(lastGpsPosition&&distanceMeters(lastGpsPosition,c)<30&&now-lastGpsSent<120000)return;
+  lastGpsSent=now;
   const row={shift_id:shift.id,driver:shift.driver,latitude:c.latitude,longitude:c.longitude,
     accuracy_m:Number.isFinite(c.accuracy)?c.accuracy:null,
     speed_mps:Number.isFinite(c.speed)?c.speed:null,
@@ -782,6 +789,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
     captured_at:new Date(pos.timestamp||now).toISOString()};
   const r=await sb.from('driver_location_points').insert(row);
   if(r.error){setGpsStatus('تعذر حفظ الموقع: '+(r.error.message||'خطأ صلاحيات/اتصال'));return}
+  lastGpsPosition={latitude:c.latitude,longitude:c.longitude};
   setGpsStatus('الموقع يُحدّث تلقائيًا · آخر إرسال '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
  }
  function startGps(){
@@ -790,7 +798,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   setGpsStatus('جارٍ تحديد الموقع…');
   gpsWatch=navigator.geolocation.watchPosition(p=>{sendPosition(p).catch(e=>setGpsStatus('تعذر إرسال الموقع: '+e.message))},
    e=>setGpsStatus(e.code===1?'صلاحية الموقع مرفوضة؛ فعّلها من إعدادات الهاتف.':e.code===2?'إشارة GPS غير متاحة حاليًا.':'انتهت مهلة تحديد الموقع؛ ستتم إعادة المحاولة تلقائيًا.'),
-   {enableHighAccuracy:true,maximumAge:10000,timeout:25000});
+   {enableHighAccuracy:true,maximumAge:30000,timeout:20000});
  }
  async function reloadShift(){
   const r=await sb.from('driver_shifts').select('id,driver,vehicle,started_at,odometer_start,fuel_start_pct,vehicle_condition_start,ended_at')
@@ -843,7 +851,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
      const row={driver:CU.driver_name,vehicle,odometer_start:odo,fuel_start_pct:fuel===''?null:Number(fuel),vehicle_condition_start:condition||null,location_consent_at:new Date().toISOString()};
      const r=await sb.from('driver_shifts').insert(row).select('id,driver,vehicle,started_at,odometer_start,fuel_start_pct,vehicle_condition_start,ended_at').single();
      if(r.error)throw r.error;
-     activeShift=r.data;lastGpsSent=0;await sendPosition(pos,activeShift);startGps();toast('بدأت الوردية وتم تفعيل GPS.');render();
+     activeShift=r.data;lastGpsSent=0;lastGpsPosition=null;await sendPosition(pos,activeShift);startGps();toast('بدأت الوردية وتم تفعيل GPS.');render();
     }catch(err){toast(err.message||'تعذر بدء الوردية.')}
     finally{const b=$('#shift-start-btn');if(b)b.disabled=false}
    },err=>{toast(err.code===1?'يجب السماح بصلاحية الموقع لبدء الوردية.':'تعذر تحديد موقع الهاتف؛ حاول في مكان مفتوح.');btn.disabled=false;btn.textContent='بدء الوردية وتفعيل GPS'},
@@ -870,7 +878,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   const q=await sb.from('driver_shifts').select('id,driver,vehicle,started_at,odometer_start,ended_at').or('ended_at.is.null,started_at.gte.'+new Date(Date.now()-7*86400000).toISOString()).order('started_at',{ascending:false}).limit(200);
   if(q.error){if(status)status.textContent='تعذر تحميل الورديات: '+q.error.message;return}
   const shifts=q.data||[],ids=shifts.map(x=>x.id);let pts=[];
-  if(ids.length){const p=await sb.from('driver_location_points').select('id,shift_id,driver,latitude,longitude,accuracy_m,speed_mps,heading_deg,captured_at').in('shift_id',ids).order('captured_at',{ascending:false}).limit(1500);if(p.error){if(status)status.textContent='تعذر تحميل المواقع: '+p.error.message;return}pts=p.data||[]}
+  if(ids.length){const p=await sb.from('driver_location_points').select('id,shift_id,driver,latitude,longitude,accuracy_m,speed_mps,heading_deg,captured_at').in('shift_id',ids).order('captured_at',{ascending:false}).limit(200);if(p.error){if(status)status.textContent='تعذر تحميل المواقع: '+p.error.message;return}pts=p.data||[]}
   const latest=new Map();pts.forEach(p=>{if(!latest.has(p.shift_id))latest.set(p.shift_id,p)});
   const rows=$('#gps-rows');if(rows)rows.innerHTML=shifts.map(s=>{const p=latest.get(s.id),age=p?Math.max(0,Math.floor((Date.now()-new Date(p.captured_at).getTime())/60000)):null;
    return '<tr><td>'+esc(s.driver)+'</td><td>'+esc(s.vehicle)+'</td><td>'+new Date(s.started_at).toLocaleString('ar-EG')+(s.ended_at?' · انتهت':' · مفتوحة')+'</td><td>'+(p?esc(new Date(p.captured_at).toLocaleTimeString('ar-EG'))+' · '+(age===0?'الآن':age+' د'):'لا توجد نقاط GPS')+'</td><td>'+(p&&p.accuracy_m!=null?Math.round(p.accuracy_m)+' م':'—')+'</td><td>'+(p?'<button class="b s" data-gps-route="'+esc(s.id)+'">عرض المسار</button>':'—')+'</td></tr>'}).join('')||'<tr><td colspan="6">لا توجد ورديات مفتوحة حاليًا.</td></tr>';
@@ -906,7 +914,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    if(gpsAdminTimer)clearInterval(gpsAdminTimer);
    $('#nv').hidden=false;document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t==='gps'));
    $('#v').innerHTML=gpsPage();gpsMap=null;gpsMarkers=[];gpsRoute=null;
-   gpsAdminRefresh();gpsAdminTimer=setInterval(gpsAdminRefresh,20000);addNav();return;
+   gpsAdminRefresh();gpsAdminTimer=setInterval(gpsAdminRefresh,120000);addNav();return;
   }
   if(gpsAdminTimer){clearInterval(gpsAdminTimer);gpsAdminTimer=null}
   renderBase();addNav();
