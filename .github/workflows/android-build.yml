@@ -69,17 +69,25 @@ jobs:
               exit 1
             fi
           done
-          # GitHub secret values may contain copied line breaks; remove whitespace before decoding.
-          KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
-          if [[ -z "$KEYSTORE_B64" ]] || ! [[ "$KEYSTORE_B64" =~ ^[A-Za-z0-9+/]*={0,2}$ ]]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 is not valid Base64. Recreate it with: openssl base64 -A -in driver-wizard-release.p12"
-            exit 1
-          fi
+          # Normalize copied Base64 (whitespace and URL-safe alphabet), then decode.
+          # The PKCS12/keytool check below remains the authoritative integrity/password check.
           KEYSTORE_PATH="$RUNNER_TEMP/driver-wizard-release.p12"
-          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"; then
-            echo "::error::Could not decode ANDROID_KEYSTORE_BASE64"
-            exit 1
-          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | python3 -c '
+          import base64, re, sys
+          raw = sys.stdin.read()
+          compact = re.sub(r"\\s+", "", raw).replace("-", "+").replace("_", "/")
+          compact = re.sub(r"[^A-Za-z0-9+/=]", "", compact)
+          compact = compact.rstrip("=")
+          compact += "=" * ((4 - len(compact) % 4) % 4)
+          try:
+              data = base64.b64decode(compact, validate=True)
+              if not data:
+                  raise ValueError("empty decoded file")
+              sys.stdout.buffer.write(data)
+          except Exception:
+              print("ANDROID_KEYSTORE_BASE64 could not be decoded; replace it with the complete Base64 output of openssl base64 -A.", file=sys.stderr)
+              sys.exit(1)
+          ' > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           # Verify the uploaded file is a readable PKCS12 keystore and contains the requested alias.
           keytool -list -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
