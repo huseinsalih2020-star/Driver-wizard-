@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.driverwizard.app.data.DriverSession
+import com.driverwizard.app.data.DriverFormValidation
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.location.DriverLocationService
 import kotlinx.coroutines.launch
