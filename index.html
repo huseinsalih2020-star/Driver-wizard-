@@ -722,8 +722,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
      if(vehicleName==='__new')vehicleName=await ensureLookup('vehicles','plate',$('#driver-shipment-vehicle-new').value,st.m.car);
      if(!clientName||clientName==='__new'||!st.m.cl.includes(clientName)||!vehicleName||vehicleName==='__new'||!st.m.car.includes(vehicleName)){msg.textContent='اختر عميلًا وسيارة أو أضف اسمًا جديدًا.';return}
      const row={ship_date:date,client:clientName,item:$('#driver-shipment-item').value,driver:CU.driver_name,vehicle:vehicleName,trips:tripsValue,cubic:cubicValue,price:priceValue};
-     const res=await sb.from('shipments').insert(row).select('serial').single();if(res.error)throw res.error;
-     msg.textContent='تم تسجيل الشحنة رقم '+res.data.serial+' بنجاح.';toast('تم تسجيل الشحنة رقم '+res.data.serial);
+     const res=await sb.from('shipments').insert(row);if(res.error)throw res.error;
+     msg.textContent='تم تسجيل الشحنة بنجاح.';toast('تم تسجيل الشحنة بنجاح.');
      shipmentClient.value='';shipmentVehicle.value='';$('#driver-shipment-client-new').value='';$('#driver-shipment-vehicle-new').value='';trips.value='1';cubic.value='';price.value='';updateTotal();
      return;
     }
