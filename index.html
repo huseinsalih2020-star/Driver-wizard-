@@ -110,7 +110,7 @@ body[data-role=viewer] :is([data-add],[data-am],[data-mv],[data-dm],[data-del],[
   <button data-t="trk">مراكز التتبع</button>
   <button data-t="acc">الحسابات</button>
   <button data-t="adm">الإدارة</button>
-<button data-t="gps" id="driver-gps-tab">GPS والورديات</button></nav>
+<button data-t="gps" id="driver-gps-tab">GPS والورديات</button><button data-t="gps-archive" id="driver-gps-archive-tab">أرشيف GPS</button></nav>
 </header>
 <main id="v"></main>
 <dialog id="dg"></dialog>
@@ -869,7 +869,47 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    }catch(err){toast(err.message||'تعذر إنهاء الوردية.');btn.disabled=false}
   }
  });
- const addNav=()=>{const b=document.getElementById('driver-gps-tab');if(b)b.hidden=!(CU&&['owner','editor','viewer'].includes(CU.role))};
+ const addNav=()=>{const b=document.getElementById('driver-gps-tab');if(b)b.hidden=!(CU&&['owner','editor','viewer'].includes(CU.role));const a=document.getElementById('driver-gps-archive-tab');if(a)a.hidden=!(CU&&['owner','editor'].includes(CU.role))};
+
+ let archivedGps=null, archiveMap=null, archiveLine=null, archiveExpiry=null;
+ const archiveMeta=()=>archivedGps?'<p class="sub">تاريخ النسخة: '+esc(archivedGps.createdAt)+' · الورديات: '+archivedGps.shifts.length+' · نقاط GPS: '+archivedGps.points.length+'</p>':'<p class="sub">لا توجد نسخة مسترجعة حاليًا. الاسترجاع مؤقت في ذاكرة الصفحة فقط.</p>';
+ function gpsArchivePage(){return '<section class="card"><h2>أرشيف GPS — احتفاظ 30 يومًا</h2><p class="sub">تنزيل نسخة JSON للمسارات الحديثة، ثم استرجاع أي نسخة سابقة وعرضها مؤقتًا على الخريطة. لا تُرفع النسخة إلى قاعدة البيانات.</p><div class="row"><button class="b" id="gps-backup-download">تنزيل نسخة احتياطية لآخر 30 يومًا</button><label class="b s" for="gps-backup-file" style="cursor:pointer">استرجاع نسخة محفوظة</label><input id="gps-backup-file" type="file" accept=".json,application/json" hidden><button class="b s r" id="gps-backup-clear">مسح العرض المؤقت</button></div><div id="gps-archive-meta">'+archiveMeta()+'</div><div id="gps-archive-status" class="sub"></div><div id="gps-archive-routes" class="tw"></div><div id="gps-archive-map" style="height:420px;border-radius:10px;border:1px solid var(--ln);margin-top:12px;z-index:1"></div><p class="sub">تُمسح النسخة المسترجعة من ذاكرة الصفحة تلقائيًا بعد 30 دقيقة أو عند تسجيل الخروج/إعادة تحميل التطبيق.</p></section>'}
+ function clearArchivedGps(){archivedGps=null;if(archiveExpiry)clearTimeout(archiveExpiry);archiveExpiry=null;if(archiveLine&&archiveMap)archiveMap.removeLayer(archiveLine);archiveLine=null;const m=$('#gps-archive-meta'),r=$('#gps-archive-routes'),stt=$('#gps-archive-status');if(m)m.innerHTML=archiveMeta();if(r)r.innerHTML='';if(stt)stt.textContent='تم مسح العرض المؤقت.'}
+ async function downloadGpsBackup(){
+  const status=$('#gps-archive-status');if(status)status.textContent='جارٍ تجهيز نسخة آخر 30 يومًا…';
+  const cutoff=new Date(Date.now()-30*86400000).toISOString(),points=[];let from=0;
+  for(;;){const q=await sb.from('driver_location_points').select('id,shift_id,driver,latitude,longitude,accuracy_m,speed_mps,heading_deg,captured_at,received_at').gte('captured_at',cutoff).order('captured_at',{ascending:true}).range(from,from+999);if(q.error)throw q.error;points.push(...(q.data||[]));if(!q.data||q.data.length<1000)break;from+=1000}
+  const ids=[...new Set(points.map(p=>p.shift_id))],shifts=[];
+  for(let i=0;i<ids.length;i+=100){const q=await sb.from('driver_shifts').select('id,driver,vehicle,started_at,ended_at,odometer_start,odometer_end,fuel_start_pct,fuel_end_pct,vehicle_condition_start,vehicle_condition_end').in('id',ids.slice(i,i+100));if(q.error)throw q.error;shifts.push(...(q.data||[]))}
+  const backup={format:'driver-wizard-gps-backup',version:1,createdAt:new Date().toISOString(),retentionDays:30,rangeStart:cutoff,rangeEnd:new Date().toISOString(),shifts,points};
+  const blob=new Blob([JSON.stringify(backup)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='driver-wizard-gps-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent='تم إنشاء النسخة: '+shifts.length+' وردية و'+points.length+' نقطة GPS. احتفظ بالملف في مكان آمن.';
+ }
+ function showArchivedRoutes(){
+  const host=$('#gps-archive-routes');if(!host||!archivedGps)return;
+  host.innerHTML='<table><thead><tr><th>السائق</th><th>السيارة</th><th>بداية الوردية</th><th>نقاط المسار</th><th>العرض</th></tr></thead><tbody>'+archivedGps.shifts.map(s=>{const n=archivedGps.points.filter(p=>p.shift_id===s.id).length;return '<tr><td>'+esc(s.driver)+'</td><td>'+esc(s.vehicle)+'</td><td>'+esc(new Date(s.started_at).toLocaleString('ar-EG'))+'</td><td>'+n+'</td><td><button class="b s" data-archive-route="'+esc(s.id)+'">عرض المسار</button></td></tr>'}).join('')+'</tbody></table>';
+  const meta=$('#gps-archive-meta');if(meta)meta.innerHTML=archiveMeta();
+ }
+ function drawArchivedRoute(id){
+  if(!archivedGps)return;const pts=archivedGps.points.filter(p=>p.shift_id===id).sort((a,b)=>new Date(a.captured_at)-new Date(b.captured_at)),sh=archivedGps.shifts.find(s=>s.id===id),status=$('#gps-archive-status');
+  if(typeof L==='undefined'){if(status)status.textContent='مكتبة الخريطة غير متاحة.';return}
+  if(!archiveMap){archiveMap=L.map('gps-archive-map').setView([30.0444,31.2357],7);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(archiveMap)}
+  if(archiveLine)archiveMap.removeLayer(archiveLine);
+  const coords=pts.map(p=>[p.latitude,p.longitude]);if(coords.length){archiveLine=L.polyline(coords,{weight:4}).addTo(archiveMap);archiveMap.fitBounds(archiveLine.getBounds().pad(.15))}
+  if(status)status.textContent='المسار: '+(sh?sh.driver+' · '+sh.vehicle:'')+' · '+pts.length+' نقطة GPS · عرض مؤقت';
+  setTimeout(()=>archiveMap&&archiveMap.invalidateSize(),100);
+ }
+ async function restoreGpsBackup(file){
+  const status=$('#gps-archive-status');if(!file)return;if(file.size>50*1024*1024)throw new Error('حجم النسخة أكبر من 50 ميجابايت.');
+  const data=JSON.parse(await file.text());
+  if(data.format!=='driver-wizard-gps-backup'||data.version!==1||!Array.isArray(data.shifts)||!Array.isArray(data.points))throw new Error('ملف النسخة غير صالح أو غير متوافق.');
+  if(data.points.length>300000||data.shifts.length>10000)throw new Error('النسخة أكبر من الحد المسموح للعرض المؤقت.');
+  const ids=new Set(data.shifts.map(s=>s.id));
+  for(const p of data.points){if(!ids.has(p.shift_id)||!Number.isFinite(+p.latitude)||+p.latitude < -90||+p.latitude>90||!Number.isFinite(+p.longitude)||+p.longitude < -180||+p.longitude>180||!Number.isFinite(Date.parse(p.captured_at)))throw new Error('تحتوي النسخة على نقاط GPS غير سليمة.')}
+  clearArchivedGps();archivedGps=data;showArchivedRoutes();archiveExpiry=setTimeout(clearArchivedGps,30*60*1000);
+  if(status)status.textContent='تم استرجاع النسخة مؤقتًا. اختر وردية لعرض مسارها.';
+ }
+
  function gpsPage(){return '<section class="card"><div class="row" style="justify-content:space-between"><div><h2>تتبع السيارات والورديات — GPS</h2><p class="sub">الموقع المباشر متاح فقط أثناء الوردية المفتوحة وبموافقة السائق.</p></div><button class="b s" id="gps-refresh">تحديث الآن</button></div><div id="gps-status" class="sub">جارٍ تحميل مواقع السيارات…</div><div id="gps-map" style="height:420px;border-radius:10px;border:1px solid var(--ln);margin-top:12px;z-index:1"></div><div class="tw" style="margin-top:12px"><table><thead><tr><th>السائق</th><th>السيارة</th><th>بداية الوردية</th><th>آخر تحديث للموقع</th><th>الدقة</th><th>المسار</th></tr></thead><tbody id="gps-rows"></tbody></table></div><p class="sub">قد يتأخر تحديث الموقع عند ضعف الإنترنت أو إيقاف صلاحية الموقع أو تعليق المتصفح في الخلفية.</p></section>';
  }
  async function gpsAdminRefresh(){
@@ -901,8 +941,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  }
  v.addEventListener('click',e=>{
   if(e.target.closest('#gps-refresh'))gpsAdminRefresh();
+  if(e.target.closest('#gps-backup-download'))downloadGpsBackup().catch(err=>toast('تعذر تنزيل النسخة: '+err.message));
+  if(e.target.closest('#gps-backup-clear'))clearArchivedGps();
+  const ab=e.target.closest('[data-archive-route]');if(ab)drawArchivedRoute(ab.dataset.archiveRoute);
   const b=e.target.closest('[data-gps-route]');if(b)showRoute(b.dataset.gpsRoute);
  });
+ v.addEventListener('change',e=>{if(e.target&&e.target.id==='gps-backup-file'){restoreGpsBackup(e.target.files&&e.target.files[0]).catch(err=>toast('تعذر استرجاع النسخة: '+err.message));e.target.value=''}});
  render=function(){
   if(CU&&CU.role==='driver'){
    if(gpsAdminTimer){clearInterval(gpsAdminTimer);gpsAdminTimer=null}
@@ -916,11 +960,16 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    $('#v').innerHTML=gpsPage();gpsMap=null;gpsMarkers=[];gpsRoute=null;
    gpsAdminRefresh();gpsAdminTimer=setInterval(gpsAdminRefresh,120000);addNav();return;
   }
+  if(tab==='gps-archive'&&CU&&['owner','editor'].includes(CU.role)){
+   if(gpsAdminTimer){clearInterval(gpsAdminTimer);gpsAdminTimer=null}
+   $('#nv').hidden=false;document.querySelectorAll('#nv button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t==='gps-archive'));
+   $('#v').innerHTML=gpsArchivePage();archiveMap=null;archiveLine=null;showArchivedRoutes();addNav();return;
+  }
   if(gpsAdminTimer){clearInterval(gpsAdminTimer);gpsAdminTimer=null}
   renderBase();addNav();
  };
  const oldLogout=$('#rs').onclick;
- $('#rs').addEventListener('click',()=>{stopGps();activeShift=null;if(gpsAdminTimer)clearInterval(gpsAdminTimer);gpsAdminTimer=null});
+ $('#rs').addEventListener('click',()=>{stopGps();activeShift=null;clearArchivedGps();if(gpsAdminTimer)clearInterval(gpsAdminTimer);gpsAdminTimer=null});
  addNav();
 })();
 </script>
