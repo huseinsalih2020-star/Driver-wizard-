@@ -6,6 +6,7 @@ on:
       - main
       - "develop/**"
       - "feature/driver-portal"
+      - "fix/**"
   pull_request:
     branches:
       - main
