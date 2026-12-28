@@ -5,7 +5,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
-import com.driverwizard.app.data.SupabaseApi\nimport com.driverwizard.app.data.SupabaseApiException
+import com.driverwizard.app.data.SupabaseApi
+import com.driverwizard.app.data.SupabaseApiException
 
 class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -20,6 +21,7 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                     store.remove(operation.id)
                 } catch (error: Exception) {
                     store.failed(operation.id, error.message ?: error.javaClass.simpleName)
+                    if (error is SupabaseApiException && error.statusCode in 400..499) return Result.failure()
                     return Result.retry()
                 }
             }
