@@ -12,7 +12,9 @@ import java.security.MessageDigest
 import java.net.URLEncoder
 import java.text.Normalizer
 
-data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String)\n\nclass SupabaseApiException(val statusCode: Int, message: String) : IllegalStateException(message)
+data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String)
+
+class SupabaseApiException(val statusCode: Int, message: String) : IllegalStateException(message)
 
 class SupabaseApi {
     companion object {
