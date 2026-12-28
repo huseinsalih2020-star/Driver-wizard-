@@ -11,7 +11,7 @@ alter table public.shipments
 
 create unique index if not exists ledger_client_request_id_uidx
   on public.ledger (client_request_id)
-  where client_request_id is not null;
+;
 
 create unique index if not exists shipments_client_request_id_uidx
   on public.shipments (client_request_id)
