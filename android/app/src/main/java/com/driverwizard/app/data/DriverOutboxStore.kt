@@ -32,7 +32,7 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
     fun enqueue(id: String, tableName: String, payload: String) {
         require(tableName == "ledger" || tableName == "shipments")
         val values = ContentValues().apply {
-            put("id", id); put("table_name", tableName); put("payload", payload)
+            put("id", id); put("table_name", tableName); put("payload", LocalPayloadCipher.encrypt(payload))
             put("created_at", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("pending_ops", null, values, SQLiteDatabase.CONFLICT_IGNORE)
@@ -42,7 +42,7 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
         val result = mutableListOf<PendingOperation>()
         readableDatabase.query("pending_ops", arrayOf("id","table_name","payload","attempt_count"),
             null, null, null, null, "created_at ASC", limit.toString()).use { c ->
-            while (c.moveToNext()) result += PendingOperation(c.getString(0),c.getString(1),c.getString(2),c.getInt(3))
+            while (c.moveToNext()) result += PendingOperation(c.getString(0),c.getString(1),LocalPayloadCipher.decrypt(c.getString(2)),c.getInt(3))
         }
         return result
     }
