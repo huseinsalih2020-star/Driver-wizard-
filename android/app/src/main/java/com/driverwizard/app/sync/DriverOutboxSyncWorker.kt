@@ -31,7 +31,7 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                     val payloadDriver = runCatching {
                         Json.parseToJsonElement(operation.payload).jsonObject["driver"]?.jsonPrimitive?.contentOrNull
                     }.getOrNull()
-                    if (payloadDriver.isNullOrBlank() || payloadDriver != expectedDriver) {
+                    if (!OutboxOwnershipPolicy.belongsToDriver(expectedDriver, payloadDriver)) {
                         // Never submit a previous driver's queued financial/GPS data with a
                         // different account's access token on a shared device.
                         store.block(operation.id, "OUTBOX_DRIVER_ACCOUNT_MISMATCH")
