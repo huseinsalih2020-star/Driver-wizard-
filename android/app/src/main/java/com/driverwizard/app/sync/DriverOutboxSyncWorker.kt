@@ -21,11 +21,16 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                     store.remove(operation.id)
                 } catch (error: Exception) {
                     val reason = error.message ?: error.javaClass.simpleName
-                    store.failed(operation.id, reason)
                     val statusCode = (error as? SupabaseApiException)?.statusCode
                     when (SyncFailurePolicy.classify(statusCode)) {
-                        SyncFailureAction.REAUTHENTICATE -> return Result.failure()
-                        SyncFailureAction.RETRY -> return Result.retry()
+                        SyncFailureAction.REAUTHENTICATE -> {
+                            store.failed(operation.id, reason)
+                            return Result.failure()
+                        }
+                        SyncFailureAction.RETRY -> {
+                            store.failed(operation.id, reason)
+                            return Result.retry()
+                        }
                         SyncFailureAction.BLOCK -> store.block(operation.id, reason)
                     }
                 }
