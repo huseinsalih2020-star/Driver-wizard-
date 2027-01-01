@@ -42,7 +42,25 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
         val result = mutableListOf<PendingOperation>()
         readableDatabase.query("pending_ops", arrayOf("id","table_name","payload","attempt_count"),
             null, null, null, null, "created_at ASC", limit.toString()).use { c ->
-            while (c.moveToNext()) result += PendingOperation(c.getString(0),c.getString(1),LocalPayloadCipher.decrypt(c.getString(2)),c.getInt(3))
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val tableName = c.getString(1)
+                val encryptedPayload = c.getString(2)
+                val attempts = c.getInt(3)
+
+                // A single damaged ciphertext must not prevent later valid operations
+                // from being synchronized. Keep the original row for manual recovery.
+                val payload = try {
+                    LocalPayloadCipher.decrypt(encryptedPayload)
+                } catch (error: Exception) {
+                    writableDatabase.execSQL(
+                        "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=?",
+                        arrayOf("OUTBOX_DECRYPT_FAILED: ${error.javaClass.simpleName}".take(300), id)
+                    )
+                    continue
+                }
+                result += PendingOperation(id, tableName, payload, attempts)
+            }
         }
         return result
     }
