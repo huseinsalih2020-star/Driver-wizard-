@@ -7,6 +7,10 @@ import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.data.SupabaseApiException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -14,6 +18,8 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
         var token = runCatching { vault.accessToken() }.getOrNull()
             ?: return Result.failure()
         var refreshToken = runCatching { vault.refreshToken() }.getOrNull()
+        val expectedDriver = runCatching { vault.driverName() }.getOrNull()
+            ?: return Result.failure()
         val store = DriverOutboxStore(applicationContext)
         val api = SupabaseApi()
         return try {
@@ -22,6 +28,15 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                 val batch = store.pending(limit = minOf(BATCH_SIZE, MAX_OPERATIONS_PER_RUN - processed))
                 if (batch.isEmpty()) break
                 for (operation in batch) {
+                    val payloadDriver = runCatching {
+                        Json.parseToJsonElement(operation.payload).jsonObject["driver"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    if (payloadDriver.isNullOrBlank() || payloadDriver != expectedDriver) {
+                        // Never submit a previous driver's queued financial/GPS data with a
+                        // different account's access token on a shared device.
+                        store.block(operation.id, "OUTBOX_DRIVER_ACCOUNT_MISMATCH")
+                        continue
+                    }
                     try {
                         api.insertIdempotent(token, operation.tableName, operation.payload)
                         store.remove(operation.id)
