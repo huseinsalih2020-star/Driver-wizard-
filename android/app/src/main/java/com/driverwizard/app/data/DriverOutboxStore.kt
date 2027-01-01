@@ -75,7 +75,7 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
                 PendingOperation(row.id, row.table, LocalPayloadCipher.decrypt(row.ciphertext), row.attempts)
             } catch (error: Exception) {
                 writableDatabase.execSQL(
-                    "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=?",
+                    "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=?,status='blocked' WHERE id=? AND status='pending'",
                     arrayOf("OUTBOX_DECRYPT_FAILED: ${error.javaClass.simpleName}".take(300), row.id)
                 )
                 null
