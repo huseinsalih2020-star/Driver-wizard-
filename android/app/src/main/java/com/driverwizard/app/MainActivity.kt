@@ -23,6 +23,7 @@ import com.driverwizard.app.data.DriverFormValidation
 import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
 import com.driverwizard.app.data.SupabaseApiException
+import com.driverwizard.app.data.SessionRefreshCoordinator
 import com.driverwizard.app.sync.DriverSyncScheduler
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.location.DriverLocationService
@@ -114,6 +115,48 @@ private fun DriverWizardApp(api: SupabaseApi) {
             putExtra(DriverLocationService.EXTRA_DRIVER, s.driverName.orEmpty())
         }
         ContextCompat.startForegroundService(context, intent)
+    }
+
+    LaunchedEffect(Unit) {
+        val savedRefreshToken = sessionVault.refreshToken()
+        val savedUsername = sessionVault.username()
+        val savedEmail = sessionVault.email()
+        if (!savedRefreshToken.isNullOrBlank() && !savedUsername.isNullOrBlank() && !savedEmail.isNullOrBlank()) {
+            busy = true
+            runCatching {
+                // Supabase rotates refresh tokens. Persist the replacement immediately,
+                // before profile/lookups requests that may fail independently.
+                val accessToken = SessionRefreshCoordinator.refresh(api, sessionVault)
+                api.loadDriverSession(savedUsername, savedEmail, accessToken, sessionVault.refreshToken())
+            }.onSuccess { restored ->
+                if (restored.role != "driver") {
+                    sessionVault.clear()
+                    message = "هذا الحساب لم يعد حساب سائق. يرجى التواصل مع الإدارة."
+                } else {
+                    session = restored
+                    sessionVault.save(restored)
+                    DriverSyncScheduler.enqueue(context)
+                    runCatching { api.loadDriverLookups(restored) }
+                        .onSuccess { lookups ->
+                            expenses = lookups.first
+                            clients = lookups.second
+                            vehicles = lookups.third
+                            runCatching { api.activeShift(restored) }
+                                .onSuccess { shift ->
+                                    activeShift = shift
+                                    if (shift != null && !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
+                                        beginLocationService(restored, shift)
+                                    }
+                                }
+                                .onFailure { message = it.message ?: "تعذر استعادة حالة الوردية" }
+                        }
+                        .onFailure { message = it.message ?: "تم استعادة الدخول لكن تعذر تحميل البيانات الأساسية" }
+                }
+            }.onFailure {
+                message = "تعذر استعادة جلسة الدخول. تحقق من الاتصال ثم سجّل الدخول مرة أخرى."
+            }
+            busy = false
+        }
     }
 
     fun login() {

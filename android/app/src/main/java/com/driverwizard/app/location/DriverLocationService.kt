@@ -18,6 +18,7 @@ import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
 import com.driverwizard.app.data.SupabaseApiException
+import com.driverwizard.app.data.SessionRefreshCoordinator
 import com.driverwizard.app.sync.DriverSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,9 +82,7 @@ class DriverLocationService : Service(), LocationListener {
                     val refreshToken = runCatching { sessionVault.refreshToken() }.getOrNull()
                     if (!refreshToken.isNullOrBlank()) {
                         runCatching {
-                            val refreshed = api.refreshAccessToken(refreshToken)
-                            token = refreshed.accessToken
-                            sessionVault.saveTokens(refreshed.accessToken, refreshed.refreshToken ?: refreshToken)
+                            token = SessionRefreshCoordinator.refresh(api, sessionVault)
                             api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
                                 accuracy, speed, heading, capturedAt)
                         }.onSuccess { delivered = true }
