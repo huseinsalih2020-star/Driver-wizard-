@@ -40,7 +40,7 @@ assert.match(html, /app_create_driver_user_with_permissions/, 'Driver account cr
 assert.match(html, /app_update_driver_permissions/, 'Existing driver permissions must be editable by the owner.');
 assert.match(html, /can_record_custody,can_record_expenses,can_use_gps/, 'User management must load all per-driver permission flags.');
 assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
-assert.match(html, /select\('username,role,driver_name'\)/, "Authenticated team member context must include driver_name.");
+assert.match(html, /select\('username,role,driver_name,can_record_custody,can_record_expenses,can_use_gps'\)/, 'Authenticated team member context must include driver identity and permissions.');
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
 assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
