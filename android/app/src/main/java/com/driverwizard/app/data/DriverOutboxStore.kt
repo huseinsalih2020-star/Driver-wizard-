@@ -86,7 +86,15 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
     }
 
     fun count(): Int = countWhere("pending")
-    fun blockedCount(): Int = countWhere("blocked")\n\n    fun retryBlocked(): Int {\n        val values = ContentValues().apply { put("status", "pending"); putNull("last_error") }\n        return writableDatabase.update("pending_ops", values, "status='blocked'", null)\n    }
+    fun blockedCount(): Int = countWhere("blocked")
+
+    fun retryBlocked(): Int {
+        val values = ContentValues().apply {
+            put("status", "pending")
+            putNull("last_error")
+        }
+        return writableDatabase.update("pending_ops", values, "status='blocked'", null)
+    }
 
     private fun countWhere(status: String): Int {
         readableDatabase.rawQuery("SELECT COUNT(*) FROM pending_ops WHERE status=?", arrayOf(status)).use { cursor ->
