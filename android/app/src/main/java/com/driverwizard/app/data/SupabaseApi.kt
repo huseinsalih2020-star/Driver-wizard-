@@ -87,6 +87,29 @@ class SupabaseApi {
         )
     }
 
+    suspend fun restoreSession(username: String, email: String, refreshToken: String): DriverSession {
+        val tokens = refreshAccessToken(refreshToken)
+        val memberRows = getRows(
+            "team_members",
+            tokens.accessToken,
+            listOf(
+                "select" to "username,role,driver_name,email",
+                "email" to "eq.$email",
+                "limit" to "1"
+            )
+        )
+        val member = memberRows.firstOrNull()?.jsonObject
+            ?: error("هذا الحساب لم يعد مرتبطًا بفريق العمل")
+        return DriverSession(
+            member.string("username") ?: username,
+            member.string("role") ?: error("الدور غير محدد"),
+            member.string("driver_name"),
+            member.string("email") ?: email,
+            tokens.accessToken,
+            tokens.refreshToken ?: refreshToken
+        )
+    }
+
     suspend fun refreshAccessToken(refreshToken: String): RefreshedSessionTokens {
         require(refreshToken.isNotBlank()) { "رمز تحديث الجلسة غير متاح" }
         val response = request(
@@ -125,7 +148,7 @@ class SupabaseApi {
         val driver = session.driverName ?: return null
         val rows = getRows(
             "driver_shifts", session.accessToken,
-            listOf("select" to "id,driver,vehicle,started_at,odometer_start,fuel_start_pct,ended_at",
+            listOf("select" to "id,driver,vehicle,started_at,odometer_start,fuel_start_pct,ended_at,location_consent_at",
                 "driver" to "eq.$driver", "ended_at" to "is.null", "limit" to "1")
         )
         return rows.firstOrNull()?.jsonObject
