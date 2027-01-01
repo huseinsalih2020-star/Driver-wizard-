@@ -93,9 +93,18 @@ jobs:
             echo "::error::Decoded keystore is empty."
             exit 1
           fi
-          # Validate PKCS12 password and alias before Gradle starts.
-          if ! keytool -list -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null; then
-            echo "::error::Keystore decoded, but PKCS12 password or alias is incorrect. Check the four signing secrets in GitHub Settings; do not share their values."
+          # Check the container password independently from the alias.
+          if ! keytool -list -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::PKCS12_STORE_PASSWORD_INVALID: the keystore decoded, but ANDROID_KEYSTORE_PASSWORD does not unlock it. Use the password entered during openssl pkcs12 -export."
+            exit 1
+          fi
+          if ! keytool -list -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::KEY_ALIAS_NOT_FOUND: the PKCS12 password is valid, but ANDROID_KEY_ALIAS does not match an alias in the keystore. The alias used previously was driverwizard only if that exact value was entered with -name."
+            exit 1
+          fi
+          # Confirm the private-key password as well, without printing secret values.
+          if ! keytool -keypasswd -storetype PKCS12 -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" -keypass "$ANDROID_KEY_PASSWORD" -new "$ANDROID_KEY_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::PRIVATE_KEY_PASSWORD_INVALID: store password and alias are valid, but ANDROID_KEY_PASSWORD does not unlock the private key."
             exit 1
           fi
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
