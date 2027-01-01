@@ -55,14 +55,25 @@ with check (
   and amount > 0
   and entry_date is not null
   and created_by = (select auth.uid())
-  and entered_by is null
+  -- entered_by is stamped by the BEFORE INSERT trigger; do not test it here.
   and vehicle is null
   and length(coalesce(note, '')) <= 500
   and (
     (kind = 'c'::text
       and (select private.driver_has_permission('custody'))
-      and source_type = 'ow'::text and source_name is null
-      and charge = 'ow'::text and charge_name is null and expense_item is null)
+      and expense_item is null
+      and source_type = any (array['ow'::text, 'cl'::text, 'dr'::text, 'ot'::text])
+      and (
+        (source_type = 'ow'::text and source_name is null and charge = 'ow'::text and charge_name is null)
+        or
+        (source_type = any (array['cl'::text, 'dr'::text])
+          and length(btrim(coalesce(source_name, ''))) between 1 and 200
+          and charge = 's'::text and charge_name is null)
+        or
+        (source_type = 'ot'::text
+          and length(btrim(coalesce(source_name, ''))) between 1 and 200
+          and charge = 'ot'::text and charge_name = source_name)
+      ))
     or
     (kind = 'x'::text
       and (select private.driver_has_permission('expenses'))
