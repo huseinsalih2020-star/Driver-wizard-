@@ -12,12 +12,17 @@ data class PendingOperation(
     val attempts: Int
 )
 
-class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 2) {
+class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
+        createPendingTable(db, "pending_ops")
+        db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
+    }
+
+    private fun createPendingTable(db: SQLiteDatabase, tableName: String) {
         db.execSQL("""
-            CREATE TABLE pending_ops (
+            CREATE TABLE $tableName (
                 id TEXT PRIMARY KEY NOT NULL,
-                table_name TEXT NOT NULL CHECK(table_name IN ('ledger','shipments')),
+                table_name TEXT NOT NULL CHECK(table_name IN ('ledger','shipments','driver_location_points')),
                 payload TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
                 attempt_count INTEGER NOT NULL DEFAULT 0,
@@ -25,18 +30,27 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
                 status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','blocked'))
             )
         """.trimIndent())
-        db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE pending_ops ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_ops_status_created ON pending_ops(status, created_at)")
+        }
+        if (oldVersion < 3) {
+            createPendingTable(db, "pending_ops_v3")
+            db.execSQL("""
+                INSERT INTO pending_ops_v3 (id, table_name, payload, created_at, attempt_count, last_error, status)
+                SELECT id, table_name, payload, created_at, attempt_count, last_error, status
+                FROM pending_ops
+            """.trimIndent())
+            db.execSQL("DROP TABLE pending_ops")
+            db.execSQL("ALTER TABLE pending_ops_v3 RENAME TO pending_ops")
+            db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
         }
     }
 
     fun enqueue(id: String, tableName: String, payload: String) {
-        require(tableName == "ledger" || tableName == "shipments")
+        require(tableName in setOf("ledger", "shipments", "driver_location_points"))
         val values = ContentValues().apply {
             put("id", id); put("table_name", tableName); put("payload", LocalPayloadCipher.encrypt(payload))
             put("created_at", System.currentTimeMillis())
