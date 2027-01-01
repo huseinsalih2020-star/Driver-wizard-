@@ -59,7 +59,7 @@ assert.match(driverPortal, /!expenseItems\.some\(x=>O\(x\)===exp\)/, "Driver exp
 assert.match(driverPortal, /driver-source/, "Driver custody entries must capture the source.");
 assert.match(driverPortal, /can_record_custody===true/, 'Web driver portal must hide custody entry when permission is disabled.');
 assert.match(driverPortal, /can_record_expenses===true/, 'Web driver portal must hide expense entry when permission is disabled.');
-assert.match(driverPortal, /can_use_gps!==true/, 'Web driver portal must stop GPS when permission is disabled.');
+assert.match(html, /CU\.can_use_gps!==true/, 'Web driver portal must stop GPS when permission is disabled.');
 assert.match(driverPortal, /driver-shipment-client/, "Driver shipment entries must capture a customer.");
 assert.match(driverPortal, /driver-shipment-vehicle/, "Driver shipment entries must capture a vehicle.");
 assert.match(driverShipmentMigration, /create policy drivers_insert_shipments[\s\S]*?for insert to authenticated/i, "Drivers must have a scoped shipment INSERT policy.");
