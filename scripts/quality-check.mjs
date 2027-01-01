@@ -79,6 +79,7 @@ assert.match(driverPermissionsMigration, /private\.driver_has_permission\('expen
 assert.match(driverPermissionsMigration, /private\.driver_has_permission\('gps'\)/, 'GPS permission must be enforced by RLS.');
 assert.match(driverPermissionsMigration, /app_create_driver_user_with_permissions/, 'The secure create-user RPC must persist selected permissions.');
 assert.match(driverPermissionsMigration, /app_update_driver_permissions/, 'The secure update-permissions RPC must be present.');
+assert.doesNotMatch(driverPermissionsMigration, /entered_by\s+is\s+null/i, 'Ledger permission policy must remain compatible with the server-side entered_by trigger.');
 assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
 assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
 assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
