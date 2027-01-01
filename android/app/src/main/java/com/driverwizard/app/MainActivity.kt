@@ -201,7 +201,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 } catch (error: Exception) {
                     if (error is SupabaseApiException) throw error
                     val payload = api.ledgerPayload(s, kind, date, value, note, source, sourceName, expense, requestId)
-                    outbox.enqueue(requestId, "ledger", payload)
+                    outbox.enqueue(requestId, "ledger", payload, s.email)
                     DriverSyncScheduler.enqueue(context)
                     refreshPendingCount()
                     message = "تم حفظ الحركة على الجهاز وستتم مزامنتها تلقائيًا عند عودة الإنترنت"
@@ -229,7 +229,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 } catch (error: Exception) {
                     if (error is SupabaseApiException) throw error
                     val payload = api.shipmentPayload(s, date, client, vehicle, item, count, volume, rate, requestId)
-                    outbox.enqueue(requestId, "shipments", payload)
+                    outbox.enqueue(requestId, "shipments", payload, s.email)
                     DriverSyncScheduler.enqueue(context)
                     refreshPendingCount()
                     message = "تم حفظ الشحنة على الجهاز وستتم مزامنتها تلقائيًا عند عودة الإنترنت"

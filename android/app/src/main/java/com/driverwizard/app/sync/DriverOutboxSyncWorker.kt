@@ -19,7 +19,7 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
         var token = runCatching { vault.accessToken() }.getOrNull()
             ?: return Result.failure()
         var refreshToken = runCatching { vault.refreshToken() }.getOrNull()
-        val expectedDriver = runCatching { vault.driverName() }.getOrNull()
+        val expectedEmail = runCatching { vault.email() }.getOrNull()
             ?: return Result.failure()
         val store = DriverOutboxStore(applicationContext)
         val api = SupabaseApi()
@@ -29,13 +29,10 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                 val batch = store.pending(limit = minOf(BATCH_SIZE, MAX_OPERATIONS_PER_RUN - processed))
                 if (batch.isEmpty()) break
                 for (operation in batch) {
-                    val payloadDriver = runCatching {
-                        Json.parseToJsonElement(operation.payload).jsonObject["driver"]?.jsonPrimitive?.contentOrNull
-                    }.getOrNull()
-                    if (!OutboxOwnershipPolicy.belongsToDriver(expectedDriver, payloadDriver)) {
-                        // Never submit a previous driver's queued financial/GPS data with a
-                        // different account's access token on a shared device.
-                        store.block(operation.id, "OUTBOX_DRIVER_ACCOUNT_MISMATCH")
+                    if (!OutboxOwnershipPolicy.belongsToAccount(expectedEmail, operation.ownerEmail)) {
+                        // Legacy rows without owner_email and rows from another account are
+                        // retained as blocked; never replay them under the active driver's token.
+                        store.block(operation.id, "OUTBOX_ACCOUNT_IDENTITY_MISMATCH")
                         continue
                     }
                     try {
