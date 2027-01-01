@@ -174,23 +174,27 @@ class SupabaseApi {
     }
 
     suspend fun insertIdempotent(token: String, table: String, payload: String) {
-        require(table == "ledger" || table == "shipments")
+        val conflictTarget = IdempotencyPolicy.conflictTarget(table)
         request(HttpMethod.Post, "rest/v1/$table", token,
-            query = Parameters.build { append("on_conflict", "client_request_id") },
+            query = Parameters.build { append("on_conflict", conflictTarget) },
             body = JsonArray(listOf(codec.parseToJsonElement(payload))),
             prefer = "resolution=ignore-duplicates,return=minimal")
     }
 
-    suspend fun insertLocation(token: String, shiftId: String, driver: String, lat: Double, lon: Double,
-        accuracy: Float?, speed: Float?, heading: Float?, capturedAt: String) {
-        val row = buildJsonObject {
+    fun locationPayload(shiftId: String, driver: String, lat: Double, lon: Double,
+        accuracy: Float?, speed: Float?, heading: Float?, capturedAt: String): String =
+        buildJsonObject {
             put("shift_id", shiftId); put("driver", driver); put("latitude", lat); put("longitude", lon)
             if (accuracy != null && accuracy >= 0) put("accuracy_m", accuracy.toDouble())
             if (speed != null && speed >= 0) put("speed_mps", speed.toDouble())
             if (heading != null && heading >= 0) put("heading_deg", heading.toDouble())
             put("captured_at", capturedAt)
-        }
-        request(HttpMethod.Post, "rest/v1/driver_location_points", token, body = JsonArray(listOf(row)), prefer = "return=minimal")
+        }.toString()
+
+    suspend fun insertLocation(token: String, shiftId: String, driver: String, lat: Double, lon: Double,
+        accuracy: Float?, speed: Float?, heading: Float?, capturedAt: String) {
+        insertIdempotent(token, "driver_location_points",
+            locationPayload(shiftId, driver, lat, lon, accuracy, speed, heading, capturedAt))
     }
 
     fun close() { http.close() }
