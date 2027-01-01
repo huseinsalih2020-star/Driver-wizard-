@@ -35,6 +35,7 @@ class DriverLocationService : Service(), LocationListener {
     private var shiftId = ""
     private var driver = ""
     private var lastSent = 0L
+    private var lastPermissionCheckAt = 0L
     private val api by lazy { SupabaseApi() }
     private val outbox by lazy { DriverOutboxStore(this) }
     private val sessionVault by lazy { DriverSessionVault(this) }
@@ -69,6 +70,16 @@ class DriverLocationService : Service(), LocationListener {
         if (now - lastSent < 60_000L) return
         lastSent = now
         scope.launch {
+            if (now - lastPermissionCheckAt >= 60_000L) {
+                val permission = runCatching { api.canUseGps(token, sessionVault.email().orEmpty()) }
+                if (permission.isSuccess) {
+                    lastPermissionCheckAt = now
+                    if (permission.getOrDefault(false).not()) {
+                        stopSelf()
+                        return@launch
+                    }
+                }
+            }
             val capturedAt = Instant.ofEpochMilli(location.time).toString()
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
             val speed = if (location.hasSpeed()) location.speed else null
