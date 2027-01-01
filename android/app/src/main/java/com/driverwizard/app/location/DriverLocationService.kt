@@ -89,6 +89,7 @@ class DriverLocationService : Service(), LocationListener {
                     accuracy, speed, heading, capturedAt)
             } catch (error: Exception) {
                 var delivered = false
+                var finalError: Exception = error
                 if ((error as? SupabaseApiException)?.statusCode == 401) {
                     val refreshToken = runCatching { sessionVault.refreshToken() }.getOrNull()
                     if (!refreshToken.isNullOrBlank()) {
@@ -96,10 +97,14 @@ class DriverLocationService : Service(), LocationListener {
                             token = SessionRefreshCoordinator.refresh(api, sessionVault)
                             api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
                                 accuracy, speed, heading, capturedAt)
-                        }.onSuccess { delivered = true }
+                        }.onSuccess { delivered = true }.onFailure { finalError = it as? Exception ?: error }
                     }
                 }
                 if (!delivered) {
+                    if ((finalError as? SupabaseApiException)?.statusCode == 403) {
+                        stopSelf()
+                        return@launch
+                    }
                     // Persist encrypted GPS data locally. The (shift_id, captured_at) unique
                     // constraint makes replay safe even if the original request reached Postgres.
                     runCatching {
