@@ -798,8 +798,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  async function sendPosition(pos, shift=activeShift){
   if(!shift||!CU||CU.can_use_gps!==true)return;
   const now=Date.now();if(now-lastGpsSent<60000)return;lastGpsSent=now;
-  const permission=await sb.from('team_members').select('can_use_gps').eq('email',CU.email).maybeSingle();
-  if(!permission.error&&permission.data&&permission.data.can_use_gps!==true){CU.can_use_gps=false;stopGps();setGpsStatus('تم إلغاء صلاحية GPS من الإدارة.');return}
+  const permission=await sb.from('team_members').select('role,can_use_gps').eq('email',CU.email).maybeSingle();
+  if(!permission.error&&permission.data&&(permission.data.role!=='driver'||permission.data.can_use_gps!==true)){CU.can_use_gps=false;stopGps();setGpsStatus('تم إلغاء صلاحية GPS أو تغيير دور الحساب من الإدارة.');return}
   const c=pos.coords;
   if(lastGpsPosition&&distanceMeters(lastGpsPosition,c)<30&&now-lastGpsSent<120000)return;
   const row={shift_id:shift.id,driver:shift.driver,latitude:c.latitude,longitude:c.longitude,
