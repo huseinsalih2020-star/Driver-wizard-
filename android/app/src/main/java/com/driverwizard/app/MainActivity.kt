@@ -94,6 +94,21 @@ private fun DriverWizardApp(api: SupabaseApi) {
         } else "يجب السماح بالموقع لتفعيل تتبع الوردية."
     }
 
+    fun beginLocationService(s: DriverSession, shift: JsonObject) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            return
+        }
+        val intent = Intent(context, DriverLocationService::class.java).apply {
+            putExtra(DriverLocationService.EXTRA_TOKEN, s.accessToken)
+            putExtra(DriverLocationService.EXTRA_SHIFT, shift["id"]?.jsonPrimitive?.contentOrNull.orEmpty())
+            putExtra(DriverLocationService.EXTRA_DRIVER, s.driverName.orEmpty())
+        }
+        ContextCompat.startForegroundService(context, intent)
+    }
+
     fun refreshShift(s: DriverSession) {
         scope.launch {
             runCatching { api.activeShift(s) }
@@ -108,21 +123,6 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 }
                 .onFailure { message = it.message ?: "تعذر تحميل الوردية" }
         }
-    }
-
-    fun beginLocationService(s: DriverSession, shift: JsonObject) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            return
-        }
-        val intent = Intent(context, DriverLocationService::class.java).apply {
-            putExtra(DriverLocationService.EXTRA_TOKEN, s.accessToken)
-            putExtra(DriverLocationService.EXTRA_SHIFT, shift["id"]?.jsonPrimitive?.contentOrNull.orEmpty())
-            putExtra(DriverLocationService.EXTRA_DRIVER, s.driverName.orEmpty())
-        }
-        ContextCompat.startForegroundService(context, intent)
     }
 
     LaunchedEffect(Unit) {
