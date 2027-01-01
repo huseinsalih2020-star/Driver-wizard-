@@ -123,7 +123,12 @@ private fun DriverWizardApp(api: SupabaseApi) {
         if (!savedRefreshToken.isNullOrBlank() && !savedUsername.isNullOrBlank() && !savedEmail.isNullOrBlank()) {
             busy = true
             runCatching {
-                api.restoreSession(savedUsername, savedEmail, savedRefreshToken)
+                // Supabase rotates refresh tokens. Persist the replacement immediately,
+                // before profile/lookups requests that may fail independently.
+                val refreshed = api.refreshAccessToken(savedRefreshToken)
+                val currentRefreshToken = refreshed.refreshToken ?: savedRefreshToken
+                sessionVault.saveTokens(refreshed.accessToken, currentRefreshToken)
+                api.loadDriverSession(savedUsername, savedEmail, refreshed.accessToken, currentRefreshToken)
             }.onSuccess { restored ->
                 if (restored.role != "driver") {
                     sessionVault.clear()
