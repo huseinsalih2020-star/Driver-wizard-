@@ -6,6 +6,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228000310_allow_server_stamped_driver_entries.sql", import.meta.url), "utf8");
 const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/20261228021500_driver_shipment_entry.sql", import.meta.url), "utf8");
 const driverCustodySourceMigration = readFileSync(new URL("../supabase/migrations/20261228001155_driver_custody_source.sql", import.meta.url), "utf8");
+const driverPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102010000_per_user_driver_permissions.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -37,7 +38,7 @@ assert.match(html, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner us
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
 assert.match(html, /p_driver:r==='driver'\?d:null/, "Driver account creation must pass the selected driver to the existing RPC.");
 assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
-assert.match(html, /select\('username,role,driver_name'\)/, "Authenticated team member context must include driver_name.");
+assert.match(html, /select\('username,role,driver_name,allow_custody,allow_expenses,allow_gps'\)/, "Authenticated team member context must include individual driver permissions.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
 assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
@@ -79,5 +80,21 @@ assert.match(html, /ok=d=>!!d&&\(!AA\.f\|\|d>=AA\.f\)/, "Undated opening balance
 assert.match(html, /J\.filter\(e=>!e\.d\|\|\(AA\.f&&e\.d<AA\.f\)\)/, "Undated opening balances must remain in pre-period balances.");
 assert.match(html, /Object\.values\(B\)\.concat\(Object\.values\(T\)\)/, "Closing balances must combine opening and period movements.");
 assert.match(html, /Rv-Ex/, "Operating result must be derived from transport revenue less recorded transport expenses.");
+
+
+assert.match(html, /data-uperm=/, "Owner user management must expose individual driver permission controls.");
+assert.match(html, /data-perm="allow_custody"/, "Custody permission control is missing.");
+assert.match(html, /data-perm="allow_expenses"/, "Expense permission control is missing.");
+assert.match(html, /data-perm="allow_gps"/, "GPS permission control is missing.");
+assert.match(html, /driver_has_permission|allow_custody/, "Driver portal must consume server-managed permission fields.");
+assert.match(driverPermissionsMigration, /allow_custody boolean not null default true/i, "Existing driver custody access must be preserved during migration.");
+assert.match(driverPermissionsMigration, /alter column allow_custody set default false/i, "New driver accounts must default to no custody permission.");
+assert.match(driverPermissionsMigration, /alter column allow_expenses set default false/i, "New driver accounts must default to no expense permission.");
+assert.match(driverPermissionsMigration, /alter column allow_gps set default false/i, "New driver accounts must default to no GPS permission.");
+assert.match(driverPermissionsMigration, /create or replace function private\.driver_has_permission/i, "RLS must resolve permissions server-side.");
+assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('custody'\)\)/i, "Custody inserts must be checked by RLS.");
+assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('expenses'\)\)/i, "Expense inserts must be checked by RLS.");
+assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('gps'\)\)/i, "GPS writes must be checked by RLS.");
+assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
