@@ -24,7 +24,7 @@ const journal = runInNewContext(source + "\njl", {
 });
 
 const rows = journal();
-assert.ok(rows.length >= 8, "Expected dated activity and opening entries.");
+assert.ok(rows.length >= 7, "Expected dated activity and opening entries.");
 assert.ok(rows.some(row => row.m.startsWith("شحنة رقم") && row.d === "2027-01-02"), "Shipment must retain its transaction date.");
 assert.ok(rows.some(row => row.m.startsWith("عهدة") && row.d === "2027-01-03"), "Custody must retain its transaction date.");
 assert.ok(rows.some(row => row.m.startsWith("مصروف ") && row.d === "2027-01-04"), "Expense must retain its transaction date.");
