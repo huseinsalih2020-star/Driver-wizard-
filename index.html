@@ -503,7 +503,7 @@ async function loadAll(){
  ad.forEach(a=>{s.adv[a.client]=+a.amount});
  s.pay=cp.map(r=>({id:r.id,d:r.paid_on,client:r.client,a:+r.amount,method:r.method||'',note:r.note||''}));
  st=s}
-async function loadUsers(){const x=await sb.from('team_members').select('username,role,created_at').order('created_at');US=x.error?[]:x.data.map(u=>({...u,username:S(u.username),role:S(u.role)}))}
+async function loadUsers(){const x=await sb.from('team_members').select('username,role,created_at,allow_custody,allow_expenses,allow_gps').order('created_at');US=x.error?[]:x.data.map(u=>({...u,username:S(u.username),role:S(u.role)}))}
 const reload=async quiet=>{if(!CU)return;if(quiet!==true)setLoading(true);try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date();render()}catch(e){toast(errMsg(e))}finally{setLoading(false)}};
 async function run(fn,m){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بإجراء تعديلات');setLoading(true);try{await fn();await reload();if(m)toast(m)}catch(e){console.error(e);toast(errMsg(e));render()}finally{setLoading(false)}}
 const lastPrice=(cl,it)=>{let b;for(const r of st.ship)if(r[1]===cl&&r[3]===it&&r[9]>0&&(!b||r[0]>=b[0]))b=r;return b?b[9]:0};
@@ -556,7 +556,7 @@ dg.oninput=e=>{const t=e.target,n=dg.dataset.n;if(!t.dataset.k)return;const x=st
  if(t.dataset.i!=null)(x.e=x.e||[])[+t.dataset.i]=val;else x[t.dataset.k]=val;
  $('#sm').innerHTML=sm(n);clearTimeout(dtm[n]);dtm[n]=setTimeout(()=>{delete dtm[n];saveOpen(n)},700)};
 dg.onclose=()=>{Object.keys(dtm).forEach(n=>{clearTimeout(dtm[n]);saveOpen(n)});dtm={};render()};
-function usersView(){if(!canManageUsers())return '<div class="card note">هذه الصفحة متاحة للمالك فقط.</div>';const drv=(st.m.dr||[]).map(n=>'<option value="'+String(n).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'">'+String(n).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');return `<div class="card"><h2>المستخدمون (${US.length})</h2><div class="row" style="margin-bottom:12px"><label>اسم المستخدم<input id="un" dir="auto" autocomplete="off"></label><label>كلمة السر<input id="up" autocomplete="off"></label><label>الدور<select id="ur"><option value="editor">editor (يضيف ويعدّل)<option value="viewer">viewer (قراءة فقط)<option value="driver">driver (إدخال العهد والمصروفات فقط)<option value="owner">owner (مدير)</select></label><label>ربط السائق<select id="udriver"><option value="">اختر السائق</option>${drv}</select></label><button class="b" data-uadd>إضافة</button></div><div class="tw"><table><thead><tr>${H(['المستخدم','الدور','كلمة سر جديدة',''])}</tr></thead><tbody>${US.map(u=>`<tr><td><b>${u.username}</b><td><select data-urole="${u.username}">${['owner','editor','viewer','driver'].map(r=>`<option${r===u.role?' selected':''}>${r}</option>`).join('')}</select><td><input placeholder="كلمة سر جديدة" style="width:140px" autocomplete="off"> <button class="b s" data-upwsave="${u.username}">حفظ</button><td><button class="b s" data-udel="${u.username}">حذف</button></tr>`).join('')}</tbody></table></div><p class="sub">عند إنشاء حساب driver اختر السائق المرتبط به. كلمة السر من 4 أحرف على الأقل.</p></div>`}
+function usersView(){if(!canManageUsers())return '<div class="card note">هذه الصفحة متاحة للمالك فقط.</div>';const drv=(st.m.dr||[]).map(n=>'<option value="'+String(n).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'">'+String(n).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');return `<div class="card"><h2>المستخدمون (${US.length})</h2><div class="row" style="margin-bottom:12px"><label>اسم المستخدم<input id="un" dir="auto" autocomplete="off"></label><label>كلمة السر<input id="up" autocomplete="off"></label><label>الدور<select id="ur"><option value="editor">editor (يضيف ويعدّل)<option value="viewer">viewer (قراءة فقط)<option value="driver">driver (سائق)<option value="owner">owner (مدير)</select></label><label>ربط السائق<select id="udriver"><option value="">اختر السائق</option>${drv}</select></label><button class="b" data-uadd>إضافة</button></div><div class="tw"><table><thead><tr>${H(['المستخدم','الدور','العهد','المصروفات','GPS','كلمة سر جديدة',''])}</tr></thead><tbody>${US.map(u=>`<tr><td><b>${u.username}</b><td><select data-urole="${u.username}">${['owner','editor','viewer','driver'].map(r=>`<option${r===u.role?' selected':''}>${r}</option>`).join('')}</select><td><input type="checkbox" data-uperm="${u.username}" data-perm="allow_custody" ${u.allow_custody?'checked':''} ${u.role==='driver'?'':'disabled'} aria-label="صلاحية العهد"><td><input type="checkbox" data-uperm="${u.username}" data-perm="allow_expenses" ${u.allow_expenses?'checked':''} ${u.role==='driver'?'':'disabled'} aria-label="صلاحية المصروفات"><td><input type="checkbox" data-uperm="${u.username}" data-perm="allow_gps" ${u.allow_gps?'checked':''} ${u.role==='driver'?'':'disabled'} aria-label="صلاحية GPS"><td><input placeholder="كلمة سر جديدة" style="width:140px" autocomplete="off"> <button class="b s" data-upwsave="${u.username}">حفظ</button><td><button class="b s" data-udel="${u.username}">حذف</button></tr>`).join('')}</tbody></table></div><p class="sub">الصلاحيات الثلاث مستقلة وتخص حسابات السائقين فقط. الحسابات الجديدة تبدأ بدون صلاحيات العهد والمصروفات وGPS، ويمكن للمالك تفعيل المطلوب بعد الإنشاء. لا تتأثر الشحنات بهذه المفاتيح.</p></div>`}
 const oldClick=v.onclick,oldChange=v.onchange;
 const remove=(msg,fn)=>confirmBox(msg,()=>run(async()=>{const x=await fn();if(x.error)throw x.error},'تم الحذف'));
 v.onclick=e=>{const t=e.target,del=t.closest('[data-del]'),dm=t.closest('[data-dm]'),ua=t.closest('[data-uadd]'),up=t.closest('[data-upwsave]'),ud=t.closest('[data-udel]');
@@ -597,12 +597,13 @@ v.onchange=e=>{const t=e.target;
  if(t.id==='p1')return payHint();
  if(t.dataset.adv!=null){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل أرصدة العملاء');const c=t.dataset.adv,a=Number(t.value);if(!Number.isFinite(a)||a<0)return toast('أدخل رصيدًا صحيحًا غير سالب');st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
   sb.from('client_advances').upsert({client:O(c),amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
+ if(t.dataset.uperm){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.uperm,k=t.dataset.perm,existing=US.find(x=>x.username===u);if(!existing||existing.role!=='driver')return render();const value=!!t.checked;return run(async()=>{const x=await sb.from('team_members').update({[k]:value}).eq('username',O(u));if(x.error)throw x.error},'تم تحديث صلاحية المستخدم')}
  if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value,existing=US.find(x=>x.username===u);if(r==='driver'&&existing&&existing.role!=='driver'){toast('لإسناد دور driver استخدم نموذج إنشاء الحساب مع اختيار السائق المرتبط.');render();return}return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
  const u=await sb.auth.getUser();if(!u.data||!u.data.user)return showLogin();
- const r=await sb.from('team_members').select('username,role,driver_name').eq('email',u.data.user.email).maybeSingle();
+ const r=await sb.from('team_members').select('username,role,driver_name,allow_custody,allow_expenses,allow_gps').eq('email',u.data.user.email).maybeSingle();
  if(r.error||!r.data){await sb.auth.signOut();return showLogin('هذا الحساب غير مضاف إلى الفريق')}
  CU=r.data;document.body.dataset.role=CU.role;
  setLoading(true);try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date()}catch(e){toast(errMsg(e))}finally{setLoading(false)}
@@ -664,7 +665,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   const expenseOpts=opts(expenseItems),clientOpts=opts(st.m.cl),vehicleOpts=opts(st.m.car);
   $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><div class="sub">تسجيل العهد والمصروفات والشحنات فقط</div><p><b>'+safe(CU.driver_name)+'</b></p></section>'+
    '<section class="driver-panel"><h2>تسجيل حركة جديدة</h2><form id="driver-entry-form" class="driver-form">'+
-   '<div class="driver-type"><button type="button" class="b" id="driver-custody" aria-pressed="true">عهدة مستلمة</button><button type="button" class="b s" id="driver-expense" aria-pressed="false">مصروف</button><button type="button" class="b s" id="driver-shipment" aria-pressed="false">شحنة عميل</button></div>'+
+   '<div class="driver-type">'+(CU.allow_custody?'<button type="button" class="b" id="driver-custody" aria-pressed="false">عهدة مستلمة</button>':'')+(CU.allow_expenses?'<button type="button" class="b s" id="driver-expense" aria-pressed="false">مصروف</button>':'')+'<button type="button" class="b s" id="driver-shipment" aria-pressed="false">شحنة عميل</button></div>'+
    '<label>التاريخ<input id="driver-date" type="date" value="'+today()+'" required></label>'+
    '<div id="driver-custody-fields"><label>من أين تم تحصيل العهدة؟<select id="driver-source"><option value="ow">الشركة</option><option value="cl">عميل</option><option value="dr">سائق آخر</option><option value="ot">جهة أخرى</option></select></label>'+
    '<div id="driver-source-client-field" hidden><label>العميل<select id="driver-source-client"><option value="">اختر عميلًا</option>'+clientOpts+'<option value="__new">+ إضافة عميل جديد</option></select></label></div>'+
@@ -684,7 +685,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    '<label id="driver-note-field">ملاحظة (اختياري)<input id="driver-note" type="text" maxlength="500" dir="auto"></label>'+
    '<p class="sub">تُسجّل الحركة باسمك تلقائيًا. لا يمكنك تعديل الشحنات أو الحركات أو حذفها.</p>'+
    '<button class="b" id="driver-submit" type="submit">تسجيل</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>';
-  let kind='c';
+  let kind=CU.allow_custody?'c':CU.allow_expenses?'x':'s';
   const custody=$('#driver-custody'),expense=$('#driver-expense'),shipment=$('#driver-shipment');
   const custodyFields=$('#driver-custody-fields'),expenseField=$('#driver-expense-field'),shipmentFields=$('#driver-shipment-fields');
   const amountField=$('#driver-amount-field'),noteField=$('#driver-note-field'),amountInput=$('#driver-amount');
@@ -697,7 +698,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   const showShipmentLookups=()=>{shipmentClientNewField.hidden=shipmentClient.value!=='__new';shipmentVehicleNewField.hidden=shipmentVehicle.value!=='__new'};
   const updateTotal=()=>{$('#driver-shipment-total').textContent='إجمالي قيمة الشحنة: '+((Number(trips.value)||0)*(Number(cubic.value)||0)*(Number(price.value)||0)).toFixed(2)+' جنيه'};
   const choose=k=>{kind=k;custody.className=k==='c'?'b':'b s';expense.className=k==='x'?'b':'b s';shipment.className=k==='s'?'b':'b s';custody.setAttribute('aria-pressed',String(k==='c'));expense.setAttribute('aria-pressed',String(k==='x'));shipment.setAttribute('aria-pressed',String(k==='s'));custodyFields.hidden=k!=='c';expenseField.hidden=k!=='x';shipmentFields.hidden=k!=='s';amountField.hidden=k==='s';noteField.hidden=k==='s';amountInput.required=k!=='s';$('#driver-expense-item').required=k==='x';};
-  custody.onclick=()=>choose('c');expense.onclick=()=>choose('x');shipment.onclick=()=>choose('s');
+  if(custody)custody.onclick=()=>choose('c');if(expense)expense.onclick=()=>choose('x');shipment.onclick=()=>choose('s');choose(kind);
   source.onchange=showSource;sourceClient.onchange=showSource;shipmentClient.onchange=showShipmentLookups;shipmentVehicle.onchange=showShipmentLookups;
   [trips,cubic,price].forEach(x=>x.addEventListener('input',updateTotal));
   showSource();showShipmentLookups();
@@ -738,7 +739,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
     const amount=Number(amountInput.value);
     if(!positiveFinite(amount)){msg.textContent='أدخل مبلغًا أكبر من صفر.';return}
     const row={entry_date:date,kind:kind,driver:CU.driver_name,amount:amount,note:note||null};
-    if(kind==='c'){
+    if(kind==='c'){if(!CU.allow_custody)throw new Error('صلاحية تسجيل العهد غير مفعلة لهذا الحساب.');
      const src=source.value;let name='';
      if(src==='cl'){
       name=sourceClient.value==='__new'?await ensureLookup('clients','name',$('#driver-source-client-new').value,st.m.cl):sourceClient.value;
@@ -750,6 +751,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
      }
      row.source_type=src;row.source_name=src==='ow'?null:name;row.charge=src==='ow'?'ow':src==='ot'?'ot':'s';row.charge_name=src==='ot'?name:null;
     }else{
+     if(!CU.allow_expenses)throw new Error('صلاحية تسجيل المصروفات غير مفعلة لهذا الحساب.');
      const exp=$('#driver-expense-item').value;if(!expenseItems.some(x=>O(x)===exp)){msg.textContent='اختر بند مصروف من القائمة.';return}
      row.expense_item=O(exp);
     }
@@ -780,7 +782,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  const stopGps=()=>{if(gpsWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null};
  const setGpsStatus=m=>{const e=document.getElementById('driver-gps-status');if(e)e.textContent=m};
  async function sendPosition(pos, shift=activeShift){
-  if(!shift)return;
+  if(!shift||!CU||!CU.allow_gps)return;
   const now=Date.now();if(now-lastGpsSent<60000)return;
   const c=pos.coords;
   if(lastGpsPosition&&distanceMeters(lastGpsPosition,c)<30&&now-lastGpsSent<120000)return;
@@ -796,7 +798,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   setGpsStatus('الموقع يُحدّث تلقائيًا · آخر إرسال '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
  }
  function startGps(){
-  if(!activeShift||gpsWatch!==null)return;
+  if(!activeShift||!CU||!CU.allow_gps){stopGps();setGpsStatus('صلاحية مشاركة GPS غير مفعّلة من الإدارة.');return}
+  if(gpsWatch!==null)return;
   if(!navigator.geolocation){setGpsStatus('هذا المتصفح لا يدعم GPS.');return}
   setGpsStatus('جارٍ تحديد الموقع…');
   gpsWatch=navigator.geolocation.watchPosition(p=>{sendPosition(p).catch(e=>setGpsStatus('تعذر إرسال الموقع: '+e.message))},
@@ -813,7 +816,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   await loadBase();
   if(CU&&CU.role==='driver'){
    await reloadShift();
-   if(!activeShift)stopGps();
+   if(!activeShift||!CU.allow_gps)stopGps();
   }
  };
  function shiftPanel(){
@@ -823,14 +826,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    '<div class="k"><span>السيارة</span><b class="sm">'+esc(activeShift.vehicle)+'</b></div>'+
    '<div class="k"><span>بداية الوردية</span><b class="sm">'+new Date(activeShift.started_at).toLocaleString('ar-EG')+'</b></div>'+
    '<div class="k"><span>قراءة العداد عند الاستلام</span><b class="sm">'+esc(activeShift.odometer_start)+' كم</b></div></div>'+
-   '<p id="driver-gps-status" class="sub">جارٍ تهيئة GPS…</p>'+
+   '<p id="driver-gps-status" class="sub">'+(CU.allow_gps?'جارٍ تهيئة GPS…':'مشاركة GPS متوقفة بقرار الإدارة.')+'</p>'+
    '<form id="driver-shift-end-form" class="driver-form"><h3>إنهاء الوردية وتسليم السيارة</h3>'+
    '<label>قراءة العداد عند التسليم (كم)<input id="shift-odometer-end" type="number" min="'+esc(activeShift.odometer_start)+'" step="0.1" required></label>'+
    '<label>مستوى الوقود عند التسليم (%)<input id="shift-fuel-end" type="number" min="0" max="100" step="1"></label>'+
    '<label>حالة السيارة عند التسليم<input id="shift-condition-end" maxlength="500"></label>'+
    '<label>ملاحظات التسليم<input id="shift-end-note" maxlength="1000"></label>'+
    '<button class="b r" type="submit" id="shift-end-btn">إنهاء الوردية وإيقاف GPS</button></form></section>';
-  return '<section class="driver-panel" id="driver-shift-panel"><h2>بدء وردية واستلام سيارة</h2>'+
+  if(!CU.allow_gps)return '<section class="driver-panel" id="driver-shift-panel"><h2>GPS والورديات</h2><p class="sub">لا يمكنك بدء وردية أو مشاركة موقعك لأن صلاحية GPS غير مفعّلة من الإدارة.</p></section>';
+   return '<section class="driver-panel" id="driver-shift-panel"><h2>بدء وردية واستلام سيارة</h2>'+
    '<form id="driver-shift-start-form" class="driver-form">'+
    '<label>السيارة المخصصة لهذه الوردية<select id="shift-vehicle" required><option value="">اختر السيارة</option>'+cars+'</select></label>'+
    '<label>قراءة العداد عند الاستلام (كم)<input id="shift-odometer-start" type="number" min="0" step="0.1" required></label>'+
@@ -844,7 +848,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  v.addEventListener('submit',async e=>{
   if(e.target.id==='driver-shift-start-form'){
    e.preventDefault();
-   if(!CU||CU.role!=='driver'||activeShift)return;
+   if(!CU||CU.role!=='driver'||!CU.allow_gps||activeShift)return toast('صلاحية GPS غير مفعّلة لهذا الحساب.');
    const vehicle=$('#shift-vehicle').value,odo=Number($('#shift-odometer-start').value),fuel=$('#shift-fuel-start').value,condition=$('#shift-condition-start').value.trim();
    if(!vehicle||!Number.isFinite(odo)||odo<0||!$('#shift-location-consent').checked)return toast('اختر السيارة والعداد ووافق على مشاركة الموقع.');
    if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع.');
