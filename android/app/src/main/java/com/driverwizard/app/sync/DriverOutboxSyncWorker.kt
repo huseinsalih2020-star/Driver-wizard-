@@ -15,30 +15,41 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
         val store = DriverOutboxStore(applicationContext)
         val api = SupabaseApi()
         return try {
-            for (operation in store.pending()) {
-                try {
-                    api.insertIdempotent(token, operation.tableName, operation.payload)
-                    store.remove(operation.id)
-                } catch (error: Exception) {
-                    val reason = error.message ?: error.javaClass.simpleName
-                    val statusCode = (error as? SupabaseApiException)?.statusCode
-                    when (SyncFailurePolicy.classify(statusCode)) {
-                        SyncFailureAction.REAUTHENTICATE -> {
-                            store.failed(operation.id, reason)
-                            return Result.failure()
+            var processed = 0
+            while (processed < MAX_OPERATIONS_PER_RUN) {
+                val batch = store.pending(limit = minOf(BATCH_SIZE, MAX_OPERATIONS_PER_RUN - processed))
+                if (batch.isEmpty()) break
+                for (operation in batch) {
+                    try {
+                        api.insertIdempotent(token, operation.tableName, operation.payload)
+                        store.remove(operation.id)
+                    } catch (error: Exception) {
+                        val reason = error.message ?: error.javaClass.simpleName
+                        val statusCode = (error as? SupabaseApiException)?.statusCode
+                        when (SyncFailurePolicy.classify(statusCode)) {
+                            SyncFailureAction.REAUTHENTICATE -> {
+                                store.failed(operation.id, reason)
+                                return Result.failure()
+                            }
+                            SyncFailureAction.RETRY -> {
+                                store.failed(operation.id, reason)
+                                return Result.retry()
+                            }
+                            SyncFailureAction.BLOCK -> store.block(operation.id, reason)
                         }
-                        SyncFailureAction.RETRY -> {
-                            store.failed(operation.id, reason)
-                            return Result.retry()
-                        }
-                        SyncFailureAction.BLOCK -> store.block(operation.id, reason)
                     }
                 }
+                processed += batch.size
             }
-            Result.success()
+            if (store.count() > 0) Result.retry() else Result.success()
         } finally {
             api.close()
             store.close()
         }
+    }
+
+    private companion object {
+        const val BATCH_SIZE = 50
+        const val MAX_OPERATIONS_PER_RUN = 500
     }
 }

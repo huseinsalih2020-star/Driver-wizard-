@@ -15,11 +15,15 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import com.driverwizard.app.data.SupabaseApi
+import com.driverwizard.app.data.DriverOutboxStore
+import com.driverwizard.app.sync.DriverSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import java.time.Instant
+import java.util.UUID
 
 class DriverLocationService : Service(), LocationListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -29,6 +33,7 @@ class DriverLocationService : Service(), LocationListener {
     private var driver = ""
     private var lastSent = 0L
     private val api by lazy { SupabaseApi() }
+    private val outbox by lazy { DriverOutboxStore(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -60,14 +65,22 @@ class DriverLocationService : Service(), LocationListener {
         if (now - lastSent < 60_000L) return
         lastSent = now
         scope.launch {
+            val capturedAt = Instant.ofEpochMilli(location.time).toString()
+            val accuracy = if (location.hasAccuracy()) location.accuracy else null
+            val speed = if (location.hasSpeed()) location.speed else null
+            val heading = if (location.hasBearing()) location.bearing else null
             runCatching {
-                api.insertLocation(
-                    token, shiftId, driver, location.latitude, location.longitude,
-                    if (location.hasAccuracy()) location.accuracy else null,
-                    if (location.hasSpeed()) location.speed else null,
-                    if (location.hasBearing()) location.bearing else null,
-                    Instant.ofEpochMilli(location.time).toString()
-                )
+                api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
+                    accuracy, speed, heading, capturedAt)
+            }.onFailure {
+                // Persist encrypted GPS data locally. The (shift_id, captured_at) unique
+                // constraint makes replay safe even if the original request reached Postgres.
+                runCatching {
+                    val payload = api.locationPayload(shiftId, driver, location.latitude, location.longitude,
+                        accuracy, speed, heading, capturedAt)
+                    outbox.enqueue(UUID.randomUUID().toString(), "driver_location_points", payload)
+                    DriverSyncScheduler.enqueue(this@DriverLocationService)
+                }
             }
         }
     }
@@ -79,7 +92,9 @@ class DriverLocationService : Service(), LocationListener {
 
     override fun onDestroy() {
         runCatching { manager?.removeUpdates(this) }
+        scope.cancel()
         api.close()
+        outbox.close()
         super.onDestroy()
     }
 
