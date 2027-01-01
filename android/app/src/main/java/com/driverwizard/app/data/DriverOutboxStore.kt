@@ -9,10 +9,11 @@ data class PendingOperation(
     val id: String,
     val tableName: String,
     val payload: String,
-    val attempts: Int
+    val attempts: Int,
+    val ownerEmail: String?
 )
 
-class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 3) {
+class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         createPendingTable(db, "pending_ops")
         db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
@@ -24,6 +25,7 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
                 id TEXT PRIMARY KEY NOT NULL,
                 table_name TEXT NOT NULL CHECK(table_name IN ('ledger','shipments','driver_location_points')),
                 payload TEXT NOT NULL,
+                owner_email TEXT,
                 created_at INTEGER NOT NULL,
                 attempt_count INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT,
@@ -56,33 +58,37 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
             db.execSQL("DROP TABLE pending_ops")
             db.execSQL("ALTER TABLE pending_ops_v3 RENAME TO pending_ops")
             db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
+        } else if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE pending_ops ADD COLUMN owner_email TEXT")
         }
     }
 
-    fun enqueue(id: String, tableName: String, payload: String) {
+    fun enqueue(id: String, tableName: String, payload: String, ownerEmail: String) {
         require(tableName in setOf("ledger", "shipments", "driver_location_points"))
+        require(ownerEmail.isNotBlank()) { "Outbox account identity is required" }
         val values = ContentValues().apply {
             put("id", id); put("table_name", tableName); put("payload", LocalPayloadCipher.encrypt(payload))
+            put("owner_email", ownerEmail.trim().lowercase())
             put("created_at", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("pending_ops", null, values, SQLiteDatabase.CONFLICT_IGNORE)
     }
 
     fun pending(limit: Int = 50): List<PendingOperation> {
-        data class EncryptedRow(val id: String, val table: String, val ciphertext: String, val attempts: Int)
+        data class EncryptedRow(val id: String, val table: String, val ciphertext: String, val attempts: Int, val ownerEmail: String?)
         val rows = mutableListOf<EncryptedRow>()
         readableDatabase.query(
-            "pending_ops", arrayOf("id", "table_name", "payload", "attempt_count"),
+            "pending_ops", arrayOf("id", "table_name", "payload", "attempt_count", "owner_email"),
             "status='pending'", null, null, null, "created_at ASC", limit.toString()
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                rows += EncryptedRow(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3))
+                rows += EncryptedRow(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getString(4))
             }
         }
 
         return rows.mapNotNull { row ->
             try {
-                PendingOperation(row.id, row.table, LocalPayloadCipher.decrypt(row.ciphertext), row.attempts)
+                PendingOperation(row.id, row.table, LocalPayloadCipher.decrypt(row.ciphertext), row.attempts, row.ownerEmail)
             } catch (error: Exception) {
                 writableDatabase.execSQL(
                     "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=?,status='blocked' WHERE id=? AND status='pending'",

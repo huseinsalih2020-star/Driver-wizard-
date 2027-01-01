@@ -94,7 +94,7 @@ class DriverLocationService : Service(), LocationListener {
                     runCatching {
                         val payload = api.locationPayload(shiftId, driver, location.latitude, location.longitude,
                             accuracy, speed, heading, capturedAt)
-                        outbox.enqueue(UUID.randomUUID().toString(), "driver_location_points", payload)
+                        outbox.enqueue(UUID.randomUUID().toString(), "driver_location_points", payload, sessionVault.email().orEmpty())
                         DriverSyncScheduler.enqueue(this@DriverLocationService)
                     }
                 }
