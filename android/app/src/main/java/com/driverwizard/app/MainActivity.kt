@@ -266,7 +266,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 }
             } else {
                 Text("مرحبًا ${session?.driverName.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
-                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "لا توجد عمليات معلقة" else "$pendingCount عملية بانتظار المزامنة"); if (blockedCount > 0) Text("$blockedCount عملية موقوفة بسبب رفض الخادم — راجع الإدارة أو بيانات الحركة"); OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
+                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "لا توجد عمليات معلقة" else "$pendingCount عملية بانتظار المزامنة"); if (blockedCount > 0) { Text("$blockedCount عملية موقوفة بسبب رفض الخادم — راجع سبب الرفض قبل إعادة المحاولة"); OutlinedButton(onClick = { outbox.retryBlocked(); refreshPendingCount(); DriverSyncScheduler.enqueue(context) }) { Text("إعادة محاولة العمليات الموقوفة") } }; OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = page == "entry", onClick = { page = "entry" }, label = { Text("العهد والمصروفات") })
                     FilterChip(selected = page == "shipment", onClick = { page = "shipment" }, label = { Text("الشحنات") })
