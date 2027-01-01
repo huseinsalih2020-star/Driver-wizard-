@@ -40,7 +40,7 @@ assert.match(html, /app_create_driver_user_with_permissions/, 'Driver account cr
 assert.match(html, /app_update_driver_permissions/, 'Existing driver permissions must be editable by the owner.');
 assert.match(html, /can_record_custody,can_record_expenses,can_use_gps/, 'User management must load all per-driver permission flags.');
 assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
-assert.match(html, /select\('username,role,driver_name,can_record_custody,can_record_expenses,can_use_gps'\)/, 'Authenticated team member context must include driver identity and permissions.');
+assert.match(html, /select\('username,role,driver_name,email,can_record_custody,can_record_expenses,can_use_gps'\)/, 'Authenticated team member context must include driver identity and permissions.');
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
 assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
@@ -51,7 +51,9 @@ assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.driver_name
 assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
 const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
-assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
+assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances)['"]\)/, "Driver portal must not query unrelated business data.");
+assert.match(driverPortal, /from\('team_members'\)\.select\('can_use_gps'\)/, "Driver portal must recheck GPS permission before sending location.");
+assert.match(driverPortal, /from\('team_members'\)\.select\('can_record_custody,can_record_expenses'\)/, "Driver portal must recheck ledger permissions before recording.");
 assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.(?:select|update|delete)\s*\(/, "Driver portal must not read, update, or delete shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
