@@ -15,7 +15,7 @@ object SyncFailurePolicy {
     fun classify(statusCode: Int?): SyncFailureAction {
         if (statusCode == null) return SyncFailureAction.RETRY
         return when {
-            statusCode == 401 || statusCode == 403 -> SyncFailureAction.REAUTHENTICATE
+            statusCode == 401 -> SyncFailureAction.REAUTHENTICATE
             statusCode == 408 || statusCode == 425 || statusCode == 429 -> SyncFailureAction.RETRY
             statusCode in 500..599 -> SyncFailureAction.RETRY
             statusCode in 400..499 -> SyncFailureAction.BLOCK
