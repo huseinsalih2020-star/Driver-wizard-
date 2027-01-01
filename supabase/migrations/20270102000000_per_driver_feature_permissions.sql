@@ -54,7 +54,6 @@ with check (
   and amount > 0
   and entry_date is not null
   and created_by = (select auth.uid())
-  and entered_by is null
   and vehicle is null
   and length(coalesce(note, '')) <= 500
   and (
