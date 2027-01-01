@@ -155,8 +155,10 @@ class SupabaseApi {
     }
 
     suspend fun canUseGps(token: String, email: String): Boolean {
-        val rows = getRows("team_members", token, listOf("select" to "can_use_gps", "email" to "eq.$email", "limit" to "1"))
-        return rows.firstOrNull()?.jsonObject?.get("can_use_gps")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
+        val rows = getRows("team_members", token, listOf("select" to "role,can_use_gps", "email" to "eq.$email", "limit" to "1"))
+        val member = rows.firstOrNull()?.jsonObject ?: return false
+        return member.string("role") == "driver" &&
+            (member["can_use_gps"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false)
     }
 
     suspend fun activeShift(session: DriverSession): JsonObject? {
