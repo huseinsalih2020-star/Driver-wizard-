@@ -6,7 +6,11 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feature/**"
+      - "feat/**"
+      - "fix/**"
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
