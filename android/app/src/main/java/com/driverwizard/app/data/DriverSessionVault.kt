@@ -16,6 +16,7 @@ class DriverSessionVault(context: Context) {
     fun save(session: DriverSession) {
         prefs.edit()
             .putString("access_token", session.accessToken)
+            .putString("refresh_token", session.refreshToken)
             .putString("username", session.username)
             .putString("driver_name", session.driverName)
             .putString("email", session.email)
@@ -23,5 +24,14 @@ class DriverSessionVault(context: Context) {
     }
 
     fun accessToken(): String? = prefs.getString("access_token", null)
+    fun refreshToken(): String? = prefs.getString("refresh_token", null)
+
+    fun saveTokens(accessToken: String, refreshToken: String?) {
+        prefs.edit()
+            .putString("access_token", accessToken)
+            .apply { if (!refreshToken.isNullOrBlank()) putString("refresh_token", refreshToken) }
+            .apply()
+    }
+
     fun clear() { prefs.edit().clear().apply() }
 }
