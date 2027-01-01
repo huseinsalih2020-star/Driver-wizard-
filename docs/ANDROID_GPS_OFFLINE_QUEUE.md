@@ -4,7 +4,8 @@
 - The Android location foreground service continues collecting one GPS point at most once per minute.
 - It first attempts an idempotent insert to `driver_location_points`.
 - If the request fails, the point is serialized and stored in the existing encrypted SQLite outbox using Android Keystore-backed AES-GCM encryption.
-- WorkManager retries queued points when a network connection is available.
+- WorkManager retries queued points when a network connection is available, draining up to 500 operations per run in batches of 50; larger queues continue through WorkManager backoff.
+- A damaged encrypted row is isolated as blocked instead of preventing later valid operations from syncing.
 - GPS replay uses the existing unique key `(shift_id, captured_at)` with PostgREST `on_conflict` and `resolution=ignore-duplicates`. This prevents a duplicate when the original request reached Postgres but the response was lost.
 - Financial ledger and shipment operations continue using their existing `client_request_id` idempotency key.
 - No Supabase schema, RLS, grant, or production-data changes are included.
