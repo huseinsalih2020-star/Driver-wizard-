@@ -25,6 +25,7 @@ class DriverSessionVault(context: Context) {
 
     fun username(): String? = prefs.getString("username", null)
     fun email(): String? = prefs.getString("email", null)
+    fun driverName(): String? = prefs.getString("driver_name", null)
     fun accessToken(): String? = prefs.getString("access_token", null)
     fun refreshToken(): String? = prefs.getString("refresh_token", null)
 
