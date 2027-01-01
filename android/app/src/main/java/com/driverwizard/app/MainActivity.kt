@@ -78,11 +78,11 @@ private fun DriverWizardApp(api: SupabaseApi) {
     var endCondition by remember { mutableStateOf("") }
     var endNote by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
-    var pendingCount by remember { mutableIntStateOf(0) }
+    var pendingCount by remember { mutableIntStateOf(0) }\n    var blockedCount by remember { mutableIntStateOf(0) }
     val sessionVault = remember { DriverSessionVault(context) }
     val outbox = remember { DriverOutboxStore(context) }
 
-    fun refreshPendingCount() { pendingCount = outbox.count() }
+    fun refreshPendingCount() { pendingCount = outbox.count(); blockedCount = outbox.blockedCount() }
     LaunchedEffect(Unit) { refreshPendingCount() }
 
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -266,7 +266,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 }
             } else {
                 Text("مرحبًا ${session?.driverName.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
-                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "كل العمليات متزامنة" else "$pendingCount عملية بانتظار المزامنة"); OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
+                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "لا توجد عمليات معلقة" else "$pendingCount عملية بانتظار المزامنة"); if (blockedCount > 0) Text("$blockedCount عملية موقوفة بسبب رفض الخادم — راجع الإدارة أو بيانات الحركة"); OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = page == "entry", onClick = { page = "entry" }, label = { Text("العهد والمصروفات") })
                     FilterChip(selected = page == "shipment", onClick = { page = "shipment" }, label = { Text("الشحنات") })
