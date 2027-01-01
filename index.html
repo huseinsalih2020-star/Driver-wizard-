@@ -612,7 +612,7 @@ v.onchange=e=>{const t=e.target;
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
  const u=await sb.auth.getUser();if(!u.data||!u.data.user)return showLogin();
- const r=await sb.from('team_members').select('username,role,driver_name,can_record_custody,can_record_expenses,can_use_gps').eq('email',u.data.user.email).maybeSingle();
+ const r=await sb.from('team_members').select('username,role,driver_name,email,can_record_custody,can_record_expenses,can_use_gps').eq('email',u.data.user.email).maybeSingle();
  if(r.error||!r.data){await sb.auth.signOut();return showLogin('هذا الحساب غير مضاف إلى الفريق')}
  CU=r.data;document.body.dataset.role=CU.role;
  setLoading(true);try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date()}catch(e){toast(errMsg(e))}finally{setLoading(false)}
@@ -732,7 +732,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    e.preventDefault();
    const btn=$('#driver-submit'),msg=$('#driver-message'),date=$('#driver-date').value,note=$('#driver-note').value.trim();
    if(!validDate(date)){msg.textContent='أدخل تاريخًا صحيحًا.';return}
-   if((kind==='c'&&!canCustody)||(kind==='x'&&!canExpense)){msg.textContent='هذه الصلاحية غير مفعّلة لحسابك.';return}
+   const permission=await sb.from('team_members').select('can_record_custody,can_record_expenses').eq('email',CU.email).maybeSingle();
+   if(permission.error||!permission.data){msg.textContent='تعذر التحقق من صلاحيات الحساب. حاول مرة أخرى.';return}
+   CU.can_record_custody=permission.data.can_record_custody===true;CU.can_record_expenses=permission.data.can_record_expenses===true;
+   if((kind==='c'&&!CU.can_record_custody)||(kind==='x'&&!CU.can_record_expenses)){msg.textContent='تم إلغاء هذه الصلاحية من الإدارة.';render();return}
    btn.disabled=true;msg.textContent='جارٍ التسجيل...';
    try{
     if(kind==='s'){
@@ -795,6 +798,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
  async function sendPosition(pos, shift=activeShift){
   if(!shift||!CU||CU.can_use_gps!==true)return;
   const now=Date.now();if(now-lastGpsSent<60000)return;
+  const permission=await sb.from('team_members').select('can_use_gps').eq('email',CU.email).maybeSingle();
+  if(!permission.error&&permission.data&&permission.data.can_use_gps!==true){CU.can_use_gps=false;stopGps();setGpsStatus('تم إلغاء صلاحية GPS من الإدارة.');return}
   const c=pos.coords;
   if(lastGpsPosition&&distanceMeters(lastGpsPosition,c)<30&&now-lastGpsSent<120000)return;
   lastGpsSent=now;
