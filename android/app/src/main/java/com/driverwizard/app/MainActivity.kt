@@ -23,6 +23,7 @@ import com.driverwizard.app.data.DriverFormValidation
 import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
 import com.driverwizard.app.data.SupabaseApiException
+import com.driverwizard.app.data.SessionRefreshCoordinator
 import com.driverwizard.app.sync.DriverSyncScheduler
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.location.DriverLocationService
@@ -125,10 +126,8 @@ private fun DriverWizardApp(api: SupabaseApi) {
             runCatching {
                 // Supabase rotates refresh tokens. Persist the replacement immediately,
                 // before profile/lookups requests that may fail independently.
-                val refreshed = api.refreshAccessToken(savedRefreshToken)
-                val currentRefreshToken = refreshed.refreshToken ?: savedRefreshToken
-                sessionVault.saveTokens(refreshed.accessToken, currentRefreshToken)
-                api.loadDriverSession(savedUsername, savedEmail, refreshed.accessToken, currentRefreshToken)
+                val accessToken = SessionRefreshCoordinator.refresh(api, sessionVault)
+                api.loadDriverSession(savedUsername, savedEmail, accessToken, sessionVault.refreshToken())
             }.onSuccess { restored ->
                 if (restored.role != "driver") {
                     sessionVault.clear()
