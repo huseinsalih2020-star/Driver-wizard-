@@ -29,3 +29,5 @@ jobs:
           node-version: 22
       - name: Run static quality checks
         run: node scripts/quality-check.mjs
+      - name: Run accounting regression checks
+        run: node scripts/accounting-regression-check.mjs
