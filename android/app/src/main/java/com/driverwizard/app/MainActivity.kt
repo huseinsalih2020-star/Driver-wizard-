@@ -116,6 +116,45 @@ private fun DriverWizardApp(api: SupabaseApi) {
         ContextCompat.startForegroundService(context, intent)
     }
 
+    LaunchedEffect(Unit) {
+        val savedRefreshToken = sessionVault.refreshToken()
+        val savedUsername = sessionVault.username()
+        val savedEmail = sessionVault.email()
+        if (!savedRefreshToken.isNullOrBlank() && !savedUsername.isNullOrBlank() && !savedEmail.isNullOrBlank()) {
+            busy = true
+            runCatching {
+                api.restoreSession(savedUsername, savedEmail, savedRefreshToken)
+            }.onSuccess { restored ->
+                if (restored.role != "driver") {
+                    sessionVault.clear()
+                    message = "هذا الحساب لم يعد حساب سائق. يرجى التواصل مع الإدارة."
+                } else {
+                    session = restored
+                    sessionVault.save(restored)
+                    DriverSyncScheduler.enqueue(context)
+                    runCatching { api.loadDriverLookups(restored) }
+                        .onSuccess { lookups ->
+                            expenses = lookups.first
+                            clients = lookups.second
+                            vehicles = lookups.third
+                            runCatching { api.activeShift(restored) }
+                                .onSuccess { shift ->
+                                    activeShift = shift
+                                    if (shift != null && !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
+                                        beginLocationService(restored, shift)
+                                    }
+                                }
+                                .onFailure { message = it.message ?: "تعذر استعادة حالة الوردية" }
+                        }
+                        .onFailure { message = it.message ?: "تم استعادة الدخول لكن تعذر تحميل البيانات الأساسية" }
+                }
+            }.onFailure {
+                message = "تعذر استعادة جلسة الدخول. تحقق من الاتصال ثم سجّل الدخول مرة أخرى."
+            }
+            busy = false
+        }
+    }
+
     fun login() {
         if (username.isBlank() || password.isBlank()) { message = "أدخل اسم المستخدم وكلمة السر"; return }
         busy = true; message = ""
