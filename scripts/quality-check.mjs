@@ -52,8 +52,8 @@ assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must su
 const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
 assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances)['"]\)/, "Driver portal must not query unrelated business data.");
-assert.match(html, /from\('team_members'\)\.select\('can_use_gps'\)/, "Driver portal must recheck GPS permission before sending location.");
-assert.match(driverPortal, /from\('team_members'\)\.select\('can_record_custody,can_record_expenses'\)/, "Driver portal must recheck ledger permissions before recording.");
+assert.match(html, /from\('team_members'\)\.select\('role,can_use_gps'\)/, "Driver portal must recheck GPS permission and role before sending location.");
+assert.match(driverPortal, /from\('team_members'\)\.select\('role,can_record_custody,can_record_expenses'\)/, "Driver portal must recheck ledger permissions and role before recording.");
 assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.(?:select|update|delete)\s*\(/, "Driver portal must not read, update, or delete shipment rows.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
