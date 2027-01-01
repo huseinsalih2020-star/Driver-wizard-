@@ -12,7 +12,7 @@ import java.security.MessageDigest
 import java.net.URLEncoder
 import java.text.Normalizer
 
-data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String, val refreshToken: String? = null)
+data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String, val refreshToken: String? = null, val canRecordCustody: Boolean = false, val canRecordExpenses: Boolean = false, val canUseGps: Boolean = false)
 
 data class RefreshedSessionTokens(val accessToken: String, val refreshToken: String?)
 
@@ -73,7 +73,7 @@ class SupabaseApi {
         val memberText = request(
             HttpMethod.Get, "rest/v1/team_members", token = accessToken,
             query = Parameters.build {
-                append("select", "username,role,driver_name,email")
+                append("select", "username,role,driver_name,email,can_record_custody,can_record_expenses,can_use_gps")
                 append("email", "eq.$email")
                 append("limit", "1")
             }
@@ -83,7 +83,10 @@ class SupabaseApi {
         return DriverSession(
             member.string("username") ?: username,
             member.string("role") ?: error("الدور غير محدد"),
-            member.string("driver_name"), member.string("email") ?: email, accessToken, refreshToken
+            member.string("driver_name"), member.string("email") ?: email, accessToken, refreshToken,
+            member["can_record_custody"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            member["can_record_expenses"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            member["can_use_gps"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
         )
     }
 
@@ -97,7 +100,7 @@ class SupabaseApi {
             "team_members",
             accessToken,
             listOf(
-                "select" to "username,role,driver_name,email",
+                "select" to "username,role,driver_name,email,can_record_custody,can_record_expenses,can_use_gps",
                 "email" to "eq.$email",
                 "limit" to "1"
             )
@@ -110,7 +113,10 @@ class SupabaseApi {
             member.string("driver_name"),
             member.string("email") ?: email,
             accessToken,
-            refreshToken
+            refreshToken,
+            member["can_record_custody"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            member["can_record_expenses"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+            member["can_use_gps"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
         )
     }
 
@@ -146,6 +152,11 @@ class SupabaseApi {
         val vehicles = getRows("vehicles", session.accessToken, listOf("select" to "plate", "order" to "plate.asc"))
             .mapNotNull { it.jsonObject.string("plate") }
         return Triple(expenses, clients, vehicles)
+    }
+
+    suspend fun canUseGps(token: String, email: String): Boolean {
+        val rows = getRows("team_members", token, listOf("select" to "can_use_gps", "email" to "eq.$email", "limit" to "1"))
+        return rows.firstOrNull()?.jsonObject?.get("can_use_gps")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
     }
 
     suspend fun activeShift(session: DriverSession): JsonObject? {
