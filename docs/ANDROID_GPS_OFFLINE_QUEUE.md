@@ -16,6 +16,7 @@ The outbox schema is upgraded from version 2 to 3. The migration rebuilds only t
 ## Operational limits
 - Queued GPS points require the driver to authenticate again if the access token expires before replay.
 - The existing RLS rule requires the driver's shift to be open when a GPS point is inserted. If a shift is closed before queued points replay, the server may reject those points; they remain in the blocked encrypted outbox and are not discarded.
+- GPS rows in the local queue are pruned after 30 days, matching the agreed GPS retention window. Financial outbox rows are not subject to this GPS cleanup.
 - The queue is local to the device. Uninstalling or clearing app data removes it; it is not a substitute for a server backup.
 - Android may still suspend location collection under manufacturer battery restrictions or revoked permissions.
 - The manager archive continues to follow the existing 30-day server retention policy.
