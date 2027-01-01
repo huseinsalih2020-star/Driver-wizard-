@@ -32,6 +32,16 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
         """.trimIndent())
     }
 
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        pruneExpiredGps(db)
+    }
+
+    private fun pruneExpiredGps(db: SQLiteDatabase) {
+        val cutoff = System.currentTimeMillis() - GPS_RETENTION_MS
+        db.delete("pending_ops", "table_name='driver_location_points' AND created_at < ?", arrayOf(cutoff.toString()))
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE pending_ops ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
@@ -108,6 +118,10 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
             putNull("last_error")
         }
         return writableDatabase.update("pending_ops", values, "status='blocked'", null)
+    }
+
+    private companion object {
+        const val GPS_RETENTION_MS = 30L * 24 * 60 * 60 * 1000
     }
 
     private fun countWhere(status: String): Int {
