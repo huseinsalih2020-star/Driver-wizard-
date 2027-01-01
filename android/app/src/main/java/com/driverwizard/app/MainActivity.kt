@@ -95,6 +95,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
     }
 
     fun beginLocationService(s: DriverSession, shift: JsonObject) {
+        if (!s.canUseGps) { context.stopService(Intent(context, DriverLocationService::class.java)); return }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
@@ -114,11 +115,12 @@ private fun DriverWizardApp(api: SupabaseApi) {
             runCatching { api.activeShift(s) }
                 .onSuccess { shift ->
                     activeShift = shift
-                    // Re-establish location tracking when an authenticated driver returns
-                    // to an already-open, consented shift (e.g. after a fresh login).
-                    if (shift != null &&
+                    // A revoked GPS permission stops local tracking but still allows the driver to close an open shift.
+                    if (shift != null && s.canUseGps &&
                         !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
                         beginLocationService(s, shift)
+                    } else if (!s.canUseGps) {
+                        context.stopService(Intent(context, DriverLocationService::class.java))
                     }
                 }
                 .onFailure { message = it.message ?: "تعذر تحميل الوردية" }
@@ -142,6 +144,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                     message = "هذا الحساب لم يعد حساب سائق. يرجى التواصل مع الإدارة."
                 } else {
                     session = restored
+                    kind = if (restored.canRecordCustody) "c" else "x"
                     sessionVault.save(restored)
                     DriverSyncScheduler.enqueue(context)
                     runCatching { api.loadDriverLookups(restored) }
@@ -152,8 +155,10 @@ private fun DriverWizardApp(api: SupabaseApi) {
                             runCatching { api.activeShift(restored) }
                                 .onSuccess { shift ->
                                     activeShift = shift
-                                    if (shift != null && !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
+                                    if (shift != null && restored.canUseGps && !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
                                         beginLocationService(restored, shift)
+                                    } else if (!restored.canUseGps) {
+                                        context.stopService(Intent(context, DriverLocationService::class.java))
                                     }
                                 }
                                 .onFailure { message = it.message ?: "تعذر استعادة حالة الوردية" }
@@ -177,6 +182,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         message = "هذا التطبيق مخصص لحسابات السائقين فقط"
                     } else {
                         session = signedIn
+                        kind = if (signedIn.canRecordCustody) "c" else "x"
                         sessionVault.save(signedIn)
                         DriverSyncScheduler.enqueue(context)
                         refreshPendingCount()
@@ -197,6 +203,8 @@ private fun DriverWizardApp(api: SupabaseApi) {
 
     fun submitEntry() {
         val s = session ?: return
+        if (kind == "c" && !s.canRecordCustody) { message = "صلاحية تسجيل العهد غير مفعّلة لهذا الحساب"; return }
+        if (kind == "x" && !s.canRecordExpenses) { message = "صلاحية تسجيل المصروفات غير مفعّلة لهذا الحساب"; return }
         busy = true; message = ""
         scope.launch {
             runCatching {
@@ -251,6 +259,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
 
     fun startShift() {
         val s = session ?: return
+        if (!s.canUseGps) { message = "صلاحية GPS غير مفعّلة لهذا الحساب"; return }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
@@ -320,9 +329,9 @@ private fun DriverWizardApp(api: SupabaseApi) {
                 Text("مرحبًا ${session?.driverName.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("حالة المزامنة", style = MaterialTheme.typography.titleSmall); Text(if (pendingCount == 0) "لا توجد عمليات معلقة" else "$pendingCount عملية بانتظار المزامنة"); if (blockedCount > 0) { Text("$blockedCount عملية موقوفة بسبب رفض الخادم — راجع سبب الرفض قبل إعادة المحاولة"); OutlinedButton(onClick = { outbox.retryBlocked(); refreshPendingCount(); DriverSyncScheduler.enqueue(context) }) { Text("إعادة محاولة العمليات الموقوفة") } }; OutlinedButton(onClick = { DriverSyncScheduler.enqueue(context); refreshPendingCount() }) { Text("مزامنة الآن") } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = page == "entry", onClick = { page = "entry" }, label = { Text("العهد والمصروفات") })
+                    if (session?.canRecordCustody == true || session?.canRecordExpenses == true) FilterChip(selected = page == "entry", onClick = { page = "entry" }, label = { Text("العهد والمصروفات") })
                     FilterChip(selected = page == "shipment", onClick = { page = "shipment" }, label = { Text("الشحنات") })
-                    FilterChip(selected = page == "shift", onClick = { page = "shift" }, label = { Text("الوردية وGPS") })
+                    if (session?.canUseGps == true || activeShift != null) FilterChip(selected = page == "shift", onClick = { page = "shift" }, label = { Text("الوردية وGPS") })
                 }
                 when (page) {
                     "shipment" -> {
@@ -339,7 +348,9 @@ private fun DriverWizardApp(api: SupabaseApi) {
                     }
                     "shift" -> {
                         Text("إدارة الوردية والسيارة", style = MaterialTheme.typography.titleLarge)
-                        if (activeShift == null) {
+                        if (activeShift == null && session?.canUseGps != true) {
+                            Text("صلاحية بدء الوردية ومشاركة الموقع غير مفعّلة لهذا الحساب. تواصل مع الإدارة.")
+                        } else if (activeShift == null) {
                             ChoiceField("السيارة", vehicles, vehicle) { vehicle = it }
                             Field("قراءة العداد عند الاستلام", odometer) { odometer = it }
                             Field("الوقود عند الاستلام (%)", fuel) { fuel = it }
@@ -363,10 +374,13 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         OutlinedButton(onClick = { session?.let { refreshShift(it) } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث حالة الوردية") }
                     }
                     else -> {
+                        if (session?.canRecordCustody != true && session?.canRecordExpenses != true) {
+                            Text("لا توجد لديك صلاحية تسجيل العهد أو المصروفات. تواصل مع الإدارة.")
+                        } else {
                         Text(if (kind == "c") "تسجيل عهدة مستلمة" else "تسجيل مصروف", style = MaterialTheme.typography.titleLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = kind == "c", onClick = { kind = "c" }, label = { Text("عهدة") })
-                            FilterChip(selected = kind == "x", onClick = { kind = "x" }, label = { Text("مصروف") })
+                            if (session?.canRecordCustody == true) FilterChip(selected = kind == "c", onClick = { kind = "c" }, label = { Text("عهدة") })
+                            if (session?.canRecordExpenses == true) FilterChip(selected = kind == "x", onClick = { kind = "x" }, label = { Text("مصروف") })
                         }
                         Field("التاريخ (YYYY-MM-DD)", date) { date = it }
                         if (kind == "c") {
@@ -384,6 +398,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         Field("المبلغ بالجنيه", amount) { amount = it }
                         Field("ملاحظة", note) { note = it }
                         Button(onClick = { submitEntry() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("حفظ الحركة") }
+                        }
                     }
                 }
             }

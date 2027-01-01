@@ -35,6 +35,7 @@ class DriverLocationService : Service(), LocationListener {
     private var shiftId = ""
     private var driver = ""
     private var lastSent = 0L
+    private var lastPermissionCheckAt = 0L
     private val api by lazy { SupabaseApi() }
     private val outbox by lazy { DriverOutboxStore(this) }
     private val sessionVault by lazy { DriverSessionVault(this) }
@@ -69,6 +70,16 @@ class DriverLocationService : Service(), LocationListener {
         if (now - lastSent < 60_000L) return
         lastSent = now
         scope.launch {
+            if (now - lastPermissionCheckAt >= 60_000L) {
+                val permission = runCatching { api.canUseGps(token, sessionVault.email().orEmpty()) }
+                if (permission.isSuccess) {
+                    lastPermissionCheckAt = now
+                    if (permission.getOrDefault(false).not()) {
+                        stopSelf()
+                        return@launch
+                    }
+                }
+            }
             val capturedAt = Instant.ofEpochMilli(location.time).toString()
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
             val speed = if (location.hasSpeed()) location.speed else null
@@ -78,6 +89,7 @@ class DriverLocationService : Service(), LocationListener {
                     accuracy, speed, heading, capturedAt)
             } catch (error: Exception) {
                 var delivered = false
+                var finalError: Exception = error
                 if ((error as? SupabaseApiException)?.statusCode == 401) {
                     val refreshToken = runCatching { sessionVault.refreshToken() }.getOrNull()
                     if (!refreshToken.isNullOrBlank()) {
@@ -85,10 +97,14 @@ class DriverLocationService : Service(), LocationListener {
                             token = SessionRefreshCoordinator.refresh(api, sessionVault)
                             api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
                                 accuracy, speed, heading, capturedAt)
-                        }.onSuccess { delivered = true }
+                        }.onSuccess { delivered = true }.onFailure { finalError = it as? Exception ?: error }
                     }
                 }
                 if (!delivered) {
+                    if ((finalError as? SupabaseApiException)?.statusCode == 403) {
+                        stopSelf()
+                        return@launch
+                    }
                     // Persist encrypted GPS data locally. The (shift_id, captured_at) unique
                     // constraint makes replay safe even if the original request reached Postgres.
                     runCatching {
