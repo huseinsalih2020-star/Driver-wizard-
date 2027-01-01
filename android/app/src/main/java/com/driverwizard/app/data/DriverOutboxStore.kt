@@ -12,7 +12,7 @@ data class PendingOperation(
     val attempts: Int
 )
 
-class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 1) {
+class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_outbox.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE pending_ops (
@@ -21,13 +21,19 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
                 payload TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
                 attempt_count INTEGER NOT NULL DEFAULT 0,
-                last_error TEXT
+                last_error TEXT,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','blocked'))
             )
         """.trimIndent())
-        db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(created_at)")
+        db.execSQL("CREATE INDEX idx_pending_ops_created ON pending_ops(status, created_at)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE pending_ops ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_ops_status_created ON pending_ops(status, created_at)")
+        }
+    }
 
     fun enqueue(id: String, tableName: String, payload: String) {
         require(tableName == "ledger" || tableName == "shipments")
@@ -39,45 +45,60 @@ class DriverOutboxStore(context: Context) : SQLiteOpenHelper(context, "driver_ou
     }
 
     fun pending(limit: Int = 50): List<PendingOperation> {
-        val result = mutableListOf<PendingOperation>()
-        readableDatabase.query("pending_ops", arrayOf("id","table_name","payload","attempt_count"),
-            null, null, null, null, "created_at ASC", limit.toString()).use { c ->
-            while (c.moveToNext()) {
-                val id = c.getString(0)
-                val tableName = c.getString(1)
-                val encryptedPayload = c.getString(2)
-                val attempts = c.getInt(3)
-
-                // A single damaged ciphertext must not prevent later valid operations
-                // from being synchronized. Keep the original row for manual recovery.
-                val payload = try {
-                    LocalPayloadCipher.decrypt(encryptedPayload)
-                } catch (error: Exception) {
-                    writableDatabase.execSQL(
-                        "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=?",
-                        arrayOf("OUTBOX_DECRYPT_FAILED: ${error.javaClass.simpleName}".take(300), id)
-                    )
-                    continue
-                }
-                result += PendingOperation(id, tableName, payload, attempts)
+        data class EncryptedRow(val id: String, val table: String, val ciphertext: String, val attempts: Int)
+        val rows = mutableListOf<EncryptedRow>()
+        readableDatabase.query(
+            "pending_ops", arrayOf("id", "table_name", "payload", "attempt_count"),
+            "status='pending'", null, null, null, "created_at ASC", limit.toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                rows += EncryptedRow(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3))
             }
         }
-        return result
+
+        return rows.mapNotNull { row ->
+            try {
+                PendingOperation(row.id, row.table, LocalPayloadCipher.decrypt(row.ciphertext), row.attempts)
+            } catch (error: Exception) {
+                writableDatabase.execSQL(
+                    "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=?",
+                    arrayOf("OUTBOX_DECRYPT_FAILED: ${error.javaClass.simpleName}".take(300), row.id)
+                )
+                null
+            }
+        }
     }
 
     fun remove(id: String) { writableDatabase.delete("pending_ops", "id=?", arrayOf(id)) }
 
     fun failed(id: String, reason: String) {
-        val values = ContentValues().apply {
-            put("attempt_count", "attempt_count + 1")
-            put("last_error", reason.take(300))
-        }
-        writableDatabase.execSQL("UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=?", arrayOf(reason.take(300),id))
+        writableDatabase.execSQL(
+            "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=? WHERE id=? AND status='pending'",
+            arrayOf(reason.take(300), id)
+        )
     }
 
-    fun count(): Int {
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM pending_ops", null).use { c ->
-            return if (c.moveToFirst()) c.getInt(0) else 0
+    fun block(id: String, reason: String) {
+        writableDatabase.execSQL(
+            "UPDATE pending_ops SET attempt_count=attempt_count+1,last_error=?,status='blocked' WHERE id=? AND status='pending'",
+            arrayOf(reason.take(300), id)
+        )
+    }
+
+    fun count(): Int = countWhere("pending")
+    fun blockedCount(): Int = countWhere("blocked")
+
+    fun retryBlocked(): Int {
+        val values = ContentValues().apply {
+            put("status", "pending")
+            putNull("last_error")
+        }
+        return writableDatabase.update("pending_ops", values, "status='blocked'", null)
+    }
+
+    private fun countWhere(status: String): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM pending_ops WHERE status=?", arrayOf(status)).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
     }
 }
