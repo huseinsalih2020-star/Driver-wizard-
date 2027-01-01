@@ -6,7 +6,7 @@ import org.junit.Test
 class SyncFailurePolicyTest {
     @Test fun authenticationFailuresStopForRelogin() {
         assertEquals(SyncFailureAction.REAUTHENTICATE, SyncFailurePolicy.classify(401))
-        assertEquals(SyncFailureAction.REAUTHENTICATE, SyncFailurePolicy.classify(403))
+        assertEquals(SyncFailureAction.BLOCK, SyncFailurePolicy.classify(403))
     }
 
     @Test fun transientHttpFailuresAreRetried() {
