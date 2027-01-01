@@ -93,6 +93,8 @@ assert.match(driverPermissionsMigration, /alter column allow_expenses set defaul
 assert.match(driverPermissionsMigration, /alter column allow_gps set default false/i, "New driver accounts must default to no GPS permission.");
 assert.match(driverPermissionsMigration, /create or replace function private\.driver_has_permission/i, "RLS must resolve permissions server-side.");
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('custody'\)\)/i, "Custody inserts must be checked by RLS.");
+assert.match(driverPermissionsMigration, /source_type = any \(array\['ow'::text, 'cl'::text, 'dr'::text, 'ot'::text\]\)/i, "Per-driver permission policy must preserve all four custody sources.");
+assert.doesNotMatch(driverPermissionsMigration, /entered_by\s+is\s+null/i, "The BEFORE INSERT trigger must stamp entered_by before persistence.");
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('expenses'\)\)/i, "Expense inserts must be checked by RLS.");
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('gps'\)\)/i, "GPS writes must be checked by RLS.");
 assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
