@@ -10,8 +10,10 @@ import com.driverwizard.app.data.SupabaseApiException
 
 class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val token = runCatching { DriverSessionVault(applicationContext).accessToken() }.getOrNull()
+        val vault = DriverSessionVault(applicationContext)
+        var token = runCatching { vault.accessToken() }.getOrNull()
             ?: return Result.failure()
+        var refreshToken = runCatching { vault.refreshToken() }.getOrNull()
         val store = DriverOutboxStore(applicationContext)
         val api = SupabaseApi()
         return try {
@@ -26,16 +28,32 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                     } catch (error: Exception) {
                         val reason = error.message ?: error.javaClass.simpleName
                         val statusCode = (error as? SupabaseApiException)?.statusCode
-                        when (SyncFailurePolicy.classify(statusCode)) {
-                            SyncFailureAction.REAUTHENTICATE -> {
-                                store.failed(operation.id, reason)
+                        if (statusCode == 401 && !refreshToken.isNullOrBlank()) {
+                            val refreshed = runCatching { api.refreshAccessToken(refreshToken!!) }.getOrNull()
+                            if (refreshed == null) {
+                                store.failed(operation.id, "SESSION_REFRESH_FAILED")
                                 return Result.failure()
                             }
-                            SyncFailureAction.RETRY -> {
-                                store.failed(operation.id, reason)
-                                return Result.retry()
+                            token = refreshed.accessToken
+                            refreshToken = refreshed.refreshToken ?: refreshToken
+                            vault.saveTokens(token, refreshToken)
+                            try {
+                                api.insertIdempotent(token, operation.tableName, operation.payload)
+                                store.remove(operation.id)
+                                continue
+                            } catch (retryError: Exception) {
+                                when (SyncFailurePolicy.classify((retryError as? SupabaseApiException)?.statusCode)) {
+                                    SyncFailureAction.REAUTHENTICATE -> { store.failed(operation.id, "SESSION_REFRESH_REJECTED"); return Result.failure() }
+                                    SyncFailureAction.RETRY -> { store.failed(operation.id, retryError.message ?: "SYNC_RETRY"); return Result.retry() }
+                                    SyncFailureAction.BLOCK -> store.block(operation.id, retryError.message ?: "SYNC_BLOCKED")
+                                }
                             }
-                            SyncFailureAction.BLOCK -> store.block(operation.id, reason)
+                        } else {
+                            when (SyncFailurePolicy.classify(statusCode)) {
+                                SyncFailureAction.REAUTHENTICATE -> { store.failed(operation.id, reason); return Result.failure() }
+                                SyncFailureAction.RETRY -> { store.failed(operation.id, reason); return Result.retry() }
+                                SyncFailureAction.BLOCK -> store.block(operation.id, reason)
+                            }
                         }
                     }
                 }

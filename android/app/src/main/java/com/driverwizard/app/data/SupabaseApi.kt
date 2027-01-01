@@ -12,7 +12,9 @@ import java.security.MessageDigest
 import java.net.URLEncoder
 import java.text.Normalizer
 
-data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String)
+data class DriverSession(val username: String, val role: String, val driverName: String?, val email: String, val accessToken: String, val refreshToken: String? = null)
+
+data class RefreshedSessionTokens(val accessToken: String, val refreshToken: String?)
 
 class SupabaseApiException(val statusCode: Int, message: String) : IllegalStateException(message)
 
@@ -64,8 +66,10 @@ class SupabaseApi {
             query = Parameters.build { append("grant_type", "password") },
             body = buildJsonObject { put("email", email); put("password", password) }
         )
-        val accessToken = codec.parseToJsonElement(authText).jsonObject.string("access_token")
+        val auth = codec.parseToJsonElement(authText).jsonObject
+        val accessToken = auth.string("access_token")
             ?: error("لم يتم استلام جلسة الدخول")
+        val refreshToken = auth.string("refresh_token")
         val memberText = request(
             HttpMethod.Get, "rest/v1/team_members", token = accessToken,
             query = Parameters.build {
@@ -79,7 +83,21 @@ class SupabaseApi {
         return DriverSession(
             member.string("username") ?: username,
             member.string("role") ?: error("الدور غير محدد"),
-            member.string("driver_name"), member.string("email") ?: email, accessToken
+            member.string("driver_name"), member.string("email") ?: email, accessToken, refreshToken
+        )
+    }
+
+    suspend fun refreshAccessToken(refreshToken: String): RefreshedSessionTokens {
+        require(refreshToken.isNotBlank()) { "رمز تحديث الجلسة غير متاح" }
+        val response = request(
+            HttpMethod.Post, "auth/v1/token",
+            query = Parameters.build { append("grant_type", "refresh_token") },
+            body = buildJsonObject { put("refresh_token", refreshToken) }
+        )
+        val auth = codec.parseToJsonElement(response).jsonObject
+        return RefreshedSessionTokens(
+            auth.string("access_token") ?: error("لم يتم استلام رمز دخول جديد"),
+            auth.string("refresh_token")
         )
     }
 
