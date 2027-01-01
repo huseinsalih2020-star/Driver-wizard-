@@ -87,11 +87,15 @@ class SupabaseApi {
         )
     }
 
-    suspend fun restoreSession(username: String, email: String, refreshToken: String): DriverSession {
-        val tokens = refreshAccessToken(refreshToken)
+    suspend fun loadDriverSession(
+        username: String,
+        email: String,
+        accessToken: String,
+        refreshToken: String?
+    ): DriverSession {
         val memberRows = getRows(
             "team_members",
-            tokens.accessToken,
+            accessToken,
             listOf(
                 "select" to "username,role,driver_name,email",
                 "email" to "eq.$email",
@@ -105,8 +109,8 @@ class SupabaseApi {
             member.string("role") ?: error("الدور غير محدد"),
             member.string("driver_name"),
             member.string("email") ?: email,
-            tokens.accessToken,
-            tokens.refreshToken ?: refreshToken
+            accessToken,
+            refreshToken
         )
     }
 
