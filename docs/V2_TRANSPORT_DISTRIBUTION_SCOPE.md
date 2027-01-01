@@ -2,7 +2,7 @@
 
 **Status:** Approved product direction; implementation specification in progress.  
 **Baseline branch:** `main`  
-**Baseline commit:** `06ecf76d5579d11addff559afff23af45e67e403`  
+**Baseline commit:** `33047923d99b1ee91a338771efb821add6bb94c2`  
 **Database:** Existing Supabase project; this document does not apply any database changes.
 
 ## 1. Product decision
@@ -10,7 +10,7 @@
 Driver-wizard is a specialized transport and distribution management system for companies that operate their own drivers and vehicles to move goods. It supports two operating models in the same installation:
 
 1. **Third-party transport (النقل للغير):** The company transports a customer's goods for an agreed freight charge. The operation is billable and contributes to customer receivables and transport revenue.
-2. **Internal transport (النقل الداخلي):** The company moves its own goods between its warehouses, branches, projects, or operating sites. The operation is not billed as external freight to a customer. Its cost is allocated internally to the destination, branch, project, or cost center.
+2. **Internal transport (النقل الداخلي):** The company moves its own goods between company operating locations, branches, projects, or customer delivery sites. The operation is not billed as external freight to a customer. Its cost is allocated internally to the destination, branch, project, or cost center.
 
 The two models share dispatch, vehicle, driver, load, trip, GPS, delivery, expense, and settlement workflows. Their financial treatment must remain distinct.
 
@@ -43,7 +43,7 @@ The current public schema includes the following operational tables; all were ob
 - Transport and financial activity: `shipments`, `ledger`, `driver_openings`, `opening_expenses`, `client_advances`, `client_payments`.
 - Driver operations and location: `driver_shifts`, `driver_location_points`.
 
-Existing `shipments` contains client, item, driver, vehicle, trip count, cubic quantity, price, and generated kind fields. It does not currently contain an explicit third-party/internal transport discriminator, dispatch order, origin/destination, delivery proof, or internal cost center. Existing `ledger` supports custody/expense entries and source/charge classifications. Existing shifts contain vehicle handover readings and condition fields.
+Existing `shipments` contains client, item description, driver, vehicle, trip count, cubic quantity, price, and generated kind fields. It does not currently contain an explicit third-party/internal transport discriminator, dispatch order, origin/destination, delivery proof, or internal cost center. The `item` value describes the transported load; it is not an inventory item master or stock balance. Existing `ledger` supports custody/expense entries and source/charge classifications. Existing shifts contain vehicle handover readings and condition fields.
 
 This baseline is descriptive only; it is not authorization to modify the database.
 
@@ -80,7 +80,7 @@ Financial rule:
 ### 4.3 Internal transport
 
 Required business data:
-- Internal source and destination (warehouse, branch, project, or operating site).
+- Internal source and destination (company operating site, branch, project, or customer delivery site).
 - Optional cost center / project reference.
 - Goods and quantity moved.
 - Internal requestor and reason for movement.
@@ -89,7 +89,7 @@ Financial rule:
 - Do not create external customer freight revenue or customer receivable.
 - Capture direct operating cost and allocate it to the selected destination/cost center.
 - Keep the operation visible in fleet utilization and cost reports.
-- If stock/inventory accounting is integrated later, transfer documents must be reconciled with the source and destination inventory systems; Driver-wizard must not claim to be an inventory ledger without that integration.
+- **Out of scope:** Driver-wizard does not maintain inventory balances, stock cards, item masters, warehouse receipts/issues, or stock valuation. It records the transport movement, delivered quantity, evidence, and operating cost only. Any inventory accounting remains in the company's separate inventory/ERP system, if one exists.
 
 ## 5. Proposed modules and ownership
 
@@ -97,7 +97,7 @@ Financial rule:
 |---|---|
 | Dispatch & transport orders | Order intake, mode, planning, assignment, status |
 | Customers & freight tariffs | Third-party customers, locations, agreed rates |
-| Internal destinations | Warehouses, branches, projects, cost centers |
+| Internal destinations | Company operating locations, branches, projects, customer delivery sites, cost centers |
 | Fleet | Vehicles, availability, documents, utilization |
 | Drivers | Driver profile, assignment, shift, custody |
 | Loads & delivery | Goods, quantity, loading, delivered/returned quantity, proof |
