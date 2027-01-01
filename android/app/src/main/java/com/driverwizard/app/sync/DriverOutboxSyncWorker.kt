@@ -20,9 +20,14 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                     api.insertIdempotent(token, operation.tableName, operation.payload)
                     store.remove(operation.id)
                 } catch (error: Exception) {
-                    store.failed(operation.id, error.message ?: error.javaClass.simpleName)
-                    if (error is SupabaseApiException && error.statusCode in 400..499) return Result.failure()
-                    return Result.retry()
+                    val reason = error.message ?: error.javaClass.simpleName
+                    store.failed(operation.id, reason)
+                    val statusCode = (error as? SupabaseApiException)?.statusCode
+                    when (SyncFailurePolicy.classify(statusCode)) {
+                        SyncFailureAction.REAUTHENTICATE -> return Result.failure()
+                        SyncFailureAction.RETRY -> return Result.retry()
+                        SyncFailureAction.BLOCK -> store.block(operation.id, reason)
+                    }
                 }
             }
             Result.success()
