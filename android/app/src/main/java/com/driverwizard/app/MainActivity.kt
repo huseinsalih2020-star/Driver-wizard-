@@ -144,6 +144,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                     message = "هذا الحساب لم يعد حساب سائق. يرجى التواصل مع الإدارة."
                 } else {
                     session = restored
+                    kind = if (restored.canRecordCustody) "c" else "x"
                     sessionVault.save(restored)
                     DriverSyncScheduler.enqueue(context)
                     runCatching { api.loadDriverLookups(restored) }
@@ -181,6 +182,7 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         message = "هذا التطبيق مخصص لحسابات السائقين فقط"
                     } else {
                         session = signedIn
+                        kind = if (signedIn.canRecordCustody) "c" else "x"
                         sessionVault.save(signedIn)
                         DriverSyncScheduler.enqueue(context)
                         refreshPendingCount()
@@ -375,8 +377,6 @@ private fun DriverWizardApp(api: SupabaseApi) {
                         if (session?.canRecordCustody != true && session?.canRecordExpenses != true) {
                             Text("لا توجد لديك صلاحية تسجيل العهد أو المصروفات. تواصل مع الإدارة.")
                         } else {
-                        if (kind == "c" && session?.canRecordCustody != true) kind = "x"
-                        if (kind == "x" && session?.canRecordExpenses != true) kind = "c"
                         Text(if (kind == "c") "تسجيل عهدة مستلمة" else "تسجيل مصروف", style = MaterialTheme.typography.titleLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (session?.canRecordCustody == true) FilterChip(selected = kind == "c", onClick = { kind = "c" }, label = { Text("عهدة") })
