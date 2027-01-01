@@ -78,7 +78,8 @@ private fun DriverWizardApp(api: SupabaseApi) {
     var endCondition by remember { mutableStateOf("") }
     var endNote by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
-    var pendingCount by remember { mutableIntStateOf(0) }\n    var blockedCount by remember { mutableIntStateOf(0) }
+    var pendingCount by remember { mutableIntStateOf(0) }
+    var blockedCount by remember { mutableIntStateOf(0) }
     val sessionVault = remember { DriverSessionVault(context) }
     val outbox = remember { DriverOutboxStore(context) }
 
