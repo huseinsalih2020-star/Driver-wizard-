@@ -97,7 +97,15 @@ private fun DriverWizardApp(api: SupabaseApi) {
     fun refreshShift(s: DriverSession) {
         scope.launch {
             runCatching { api.activeShift(s) }
-                .onSuccess { activeShift = it }
+                .onSuccess { shift ->
+                    activeShift = shift
+                    // Re-establish location tracking when an authenticated driver returns
+                    // to an already-open, consented shift (e.g. after a fresh login).
+                    if (shift != null &&
+                        !shift["location_consent_at"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
+                        beginLocationService(s, shift)
+                    }
+                }
                 .onFailure { message = it.message ?: "تعذر تحميل الوردية" }
         }
     }
