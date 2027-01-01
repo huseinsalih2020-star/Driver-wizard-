@@ -7,6 +7,7 @@ import com.driverwizard.app.data.DriverOutboxStore
 import com.driverwizard.app.data.DriverSessionVault
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.data.SupabaseApiException
+import com.driverwizard.app.data.SessionRefreshCoordinator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -44,14 +45,15 @@ class DriverOutboxSyncWorker(context: Context, params: WorkerParameters) : Corou
                         val reason = error.message ?: error.javaClass.simpleName
                         val statusCode = (error as? SupabaseApiException)?.statusCode
                         if (statusCode == 401 && !refreshToken.isNullOrBlank()) {
-                            val refreshed = runCatching { api.refreshAccessToken(refreshToken!!) }.getOrNull()
-                            if (refreshed == null) {
+                            val refreshedToken = runCatching {
+                                SessionRefreshCoordinator.refresh(api, vault)
+                            }.getOrNull()
+                            if (refreshedToken == null) {
                                 store.failed(operation.id, "SESSION_REFRESH_FAILED")
                                 return Result.failure()
                             }
-                            token = refreshed.accessToken
-                            refreshToken = refreshed.refreshToken ?: refreshToken
-                            vault.saveTokens(token, refreshToken)
+                            token = refreshedToken
+                            refreshToken = vault.refreshToken()
                             try {
                                 api.insertIdempotent(token, operation.tableName, operation.payload)
                                 store.remove(operation.id)
