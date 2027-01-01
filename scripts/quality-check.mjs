@@ -75,5 +75,9 @@ assert.match(driverRlsMigration, /created_by = \(select auth\.uid\(\)\)/, "Drive
 assert.doesNotMatch(driverRlsMigration, /entered_by\s*=/, "The BEFORE INSERT trigger owns entered_by stamping; do not check it before trigger execution.");
 assert.match(driverRlsMigration, /kind = 'c'[\s\S]*?kind = 'x'/, "Driver policy must allow only the custody and expense entry shapes.");
 assert.doesNotMatch(driverRlsMigration, /create policy driver_portal_insert/i, "Do not add a second permissive ledger INSERT policy.");
+assert.match(html, /ok=d=>!!d&&\(!AA\.f\|\|d>=AA\.f\)/, "Undated opening balances must not enter period movements.");
+assert.match(html, /J\.filter\(e=>!e\.d\|\|\(AA\.f&&e\.d<AA\.f\)\)/, "Undated opening balances must remain in pre-period balances.");
+assert.match(html, /Object\.values\(B\)\.concat\(Object\.values\(T\)\)/, "Closing balances must combine opening and period movements.");
+assert.match(html, /Rv-Ex/, "Operating result must be derived from transport revenue less recorded transport expenses.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
