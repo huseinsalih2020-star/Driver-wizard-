@@ -16,6 +16,8 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import com.driverwizard.app.data.SupabaseApi
 import com.driverwizard.app.data.DriverOutboxStore
+import com.driverwizard.app.data.DriverSessionVault
+import com.driverwizard.app.data.SupabaseApiException
 import com.driverwizard.app.sync.DriverSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,7 @@ class DriverLocationService : Service(), LocationListener {
     private var lastSent = 0L
     private val api by lazy { SupabaseApi() }
     private val outbox by lazy { DriverOutboxStore(this) }
+    private val sessionVault by lazy { DriverSessionVault(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -69,17 +72,32 @@ class DriverLocationService : Service(), LocationListener {
             val accuracy = if (location.hasAccuracy()) location.accuracy else null
             val speed = if (location.hasSpeed()) location.speed else null
             val heading = if (location.hasBearing()) location.bearing else null
-            runCatching {
+            try {
                 api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
                     accuracy, speed, heading, capturedAt)
-            }.onFailure {
-                // Persist encrypted GPS data locally. The (shift_id, captured_at) unique
-                // constraint makes replay safe even if the original request reached Postgres.
-                runCatching {
-                    val payload = api.locationPayload(shiftId, driver, location.latitude, location.longitude,
-                        accuracy, speed, heading, capturedAt)
-                    outbox.enqueue(UUID.randomUUID().toString(), "driver_location_points", payload)
-                    DriverSyncScheduler.enqueue(this@DriverLocationService)
+            } catch (error: Exception) {
+                var delivered = false
+                if ((error as? SupabaseApiException)?.statusCode == 401) {
+                    val refreshToken = runCatching { sessionVault.refreshToken() }.getOrNull()
+                    if (!refreshToken.isNullOrBlank()) {
+                        runCatching {
+                            val refreshed = api.refreshAccessToken(refreshToken)
+                            token = refreshed.accessToken
+                            sessionVault.saveTokens(refreshed.accessToken, refreshed.refreshToken ?: refreshToken)
+                            api.insertLocation(token, shiftId, driver, location.latitude, location.longitude,
+                                accuracy, speed, heading, capturedAt)
+                        }.onSuccess { delivered = true }
+                    }
+                }
+                if (!delivered) {
+                    // Persist encrypted GPS data locally. The (shift_id, captured_at) unique
+                    // constraint makes replay safe even if the original request reached Postgres.
+                    runCatching {
+                        val payload = api.locationPayload(shiftId, driver, location.latitude, location.longitude,
+                            accuracy, speed, heading, capturedAt)
+                        outbox.enqueue(UUID.randomUUID().toString(), "driver_location_points", payload)
+                        DriverSyncScheduler.enqueue(this@DriverLocationService)
+                    }
                 }
             }
         }
