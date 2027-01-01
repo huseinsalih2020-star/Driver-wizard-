@@ -374,23 +374,23 @@ let AA={v:'tb',f:'',e:'',a:''};
 const AV={tb:'ميزان المراجعة',sa:'كشف حساب',jr:'قيود اليومية',pl:'قائمة الدخل'},AY={K:'خزينة التحصيل: ',D:'عهدة السائق: ',C:'ذمم العميل: ',O:'جاري صاحب العمل',T:'حساب آخر: ',Q:'أرصدة افتتاحية',R:'إيراد شحنات ',X:'مصروف تشغيل النقل: '},GR={K:'أصول',D:'أصول',C:'أصول',O:'خصوم وحقوق ملكية',T:'خصوم وحقوق ملكية',Q:'خصوم وحقوق ملكية',R:'إيرادات',X:'مصروفات تشغيل النقل'},
 an=k=>AY[k[0]]+k.slice(2),
 cd=k=>{const t=k[0],n=k.slice(2),L={K:METHODS,D:st.m.dr,C:st.m.cl,X:st.m.ex,R:['رمل','سن'],T:[...new Set(st.led.map(r=>r.gn).filter(Boolean))]}[t];return {K:'13',D:'11',C:'12',O:'21',T:'22',Q:'31',R:'41',X:'51'}[t]+(L?String(L.indexOf(n)+1).padStart(2,'0'):'01')};
-function jl(){const E=[],d0=st.ship.map(r=>r[0]).concat(st.led.map(r=>r.d),st.pay.map(r=>r.d)).sort()[0]||'',P=(d,m,l)=>E.push({d,m,l});
+function jl(){const E=[],P=(d,m,l)=>E.push({d,m,l});
  st.ship.forEach(r=>P(r[0],`شحنة رقم ${r[4]} — ${r[5]} / ${r[6]}`,[['C:'+r[1],cost(r),0],['R:'+r[2],0,cost(r)]]));
  st.led.forEach(r=>{const a=+r.a||0;
   if(r.k==='x')return P(r.d,`مصروف ${r.c} — ${r.dr}${r.t?' — '+r.t:''}`,[['X:'+r.c,a,0],['D:'+r.dr,0,a]]);
   P(r.d,`عهدة ${r.dr} من ${SN[r.s]}${r.n?' '+r.n:''}${r.t?' — '+r.t:''}`,[['D:'+r.dr,a,0],[r.g==='s'?(r.s==='cl'?'C:':'D:')+r.n:r.g==='ow'?'O':'T:'+r.gn,0,a]])});
  st.pay.forEach(r=>P(r.d,`تحصيل من ${r.client}${r.method?' — '+r.method:''}${r.note?' — '+r.note:''}`,[['K:'+(r.method||METHODS[0]),r.a,0],['C:'+r.client,0,r.a]]));
  Object.entries(st.inp).forEach(([n,x])=>{const c=(+x.d||0)+(+x.a||0)+(+x.b||0)+(+x.o||0);
-  if(c)P(d0,'رصيد افتتاحي — عهدة '+n,[['D:'+n,c,0],['Q',0,c]]);
-  (x.e||[]).forEach((v,i)=>{if(+v)P(d0,`مصروفات إجمالية — ${st.m.ex[i]||'بند'} — ${n}`,[['X:'+(st.m.ex[i]||'بند'),+v,0],['D:'+n,0,+v]])})});
- Object.entries(st.adv).forEach(([n,v])=>{if(+v)P(d0,'دفعات بدون تاريخ — '+n,[['Q',+v,0],['C:'+n,0,+v]])});
+  if(c)P('','رصيد افتتاحي — عهدة '+n,[['D:'+n,c,0],['Q',0,c]]);
+  (x.e||[]).forEach((v,i)=>{if(+v)P('',`مصروفات إجمالية — ${st.m.ex[i]||'بند'} — ${n}`,[['X:'+(st.m.ex[i]||'بند'),+v,0],['D:'+n,0,+v]])})});
+ Object.entries(st.adv).forEach(([n,v])=>{if(+v)P('','دفعات بدون تاريخ — '+n,[['Q',+v,0],['C:'+n,0,+v]])});
  return E.map((e,i)=>({...e,i})).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.i-b.i).map((e,i)=>({...e,n:i+1}))}
 function acc(){const J=jl(),ks=[...new Set(J.flatMap(e=>e.l.map(x=>x[0])))].sort((a,b)=>cd(a)<cd(b)?-1:1);if(!ks.includes(AA.a))AA.a=ks[0]||'';
  return `<div class="seg">${Object.keys(AV).map(k=>`<button class="b s${AA.v===k?' on':''}" data-av="${k}">${AV[k]}</button>`).join('')}</div>
-<div class="card"><div class="row"><label>من<input type="date" id="af" value="${AA.f}"></label><label>إلى<input type="date" id="ae" value="${AA.e}"></label>${AA.v==='sa'?`<label>الحساب<select id="aa">${ks.map(k=>`<option value="${k}"${k===AA.a?' selected':''}>${cd(k)} — ${an(k)}</option>`).join('')}</select></label>`:''}<button class="b s" data-ar>كل الفترة</button>${XB('acc')}</div><p class="sub">القيود تُولَّد تلقائيًا من الشحنات والحركات والتحصيلات المسجلة، فلا تُعدَّل هنا بل من مصدرها. الأرصدة الإجمالية المُدخلة بلا تاريخ تُرحَّل بتاريخ أول يوم في البيانات.</p></div><div id="av"></div>`}
-function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filter(e=>ok(e.d)),T={},B={},mm=x=>x?M(x):'';
+<div class="card"><div class="row"><label>من<input type="date" id="af" value="${AA.f}"></label><label>إلى<input type="date" id="ae" value="${AA.e}"></label>${AA.v==='sa'?`<label>الحساب<select id="aa">${ks.map(k=>`<option value="${k}"${k===AA.a?' selected':''}>${cd(k)} — ${an(k)}</option>`).join('')}</select></label>`:''}<button class="b s" data-ar>كل الفترة</button>${XB('acc')}</div><p class="sub">القيود تُولَّد تلقائيًا من الشحنات والحركات والتحصيلات المسجلة، فلا تُعدَّل هنا بل من مصدرها. الأرصدة الافتتاحية والدفعات المُدخلة بلا تاريخ تُعرض كرصد سابق مستقل، ولا تدخل ضمن حركة الفترة أو قائمة الدخل.</p></div><div id="av"></div>`}
+function afill(){const J=jl(),ok=d=>!!d&&(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filter(e=>ok(e.d)),T={},B={},mm=x=>x?M(x):'';
  Q2.forEach(e=>e.l.forEach(([k,d,c])=>{const t=T[k]||(T[k]={k,d:0,c:0});t.d+=d;t.c+=c}));
- if(AA.f)J.filter(e=>e.d<AA.f).forEach(e=>e.l.forEach(([k,d,c])=>{const t=B[k]||(B[k]={k,d:0,c:0});t.d+=d;t.c+=c}));
+ J.filter(e=>!e.d||(AA.f&&e.d<AA.f)).forEach(e=>e.l.forEach(([k,d,c])=>{const t=B[k]||(B[k]={k,d:0,c:0});t.d+=d;t.c+=c}));
  const R=Object.values(T).sort((a,b)=>cd(a.k)<cd(b.k)?-1:1),CM={};
  Object.values(B).concat(Object.values(T)).forEach(t=>{const x=CM[t.k]||(CM[t.k]={k:t.k,d:0,c:0});x.d+=t.d;x.c+=t.c});
  const C=Object.values(CM).sort((a,b)=>cd(a.k)<cd(b.k)?-1:1),bl=t=>t.d-t.c,sg=(rows,g,s)=>rows.filter(t=>GR[t.k[0]]===g).reduce((a,t)=>a+s*bl(t),0),A=sg(C,'أصول',1),L=sg(C,'خصوم وحقوق ملكية',-1),Rv=sg(R,'إيرادات',-1),Ex=sg(R,'مصروفات تشغيل النقل',1),sum=(rows,f)=>rows.reduce((a,t)=>a+f(t),0);
@@ -399,7 +399,7 @@ function afill(){const J=jl(),ok=d=>(!AA.f||d>=AA.f)&&(!AA.e||d<=AA.e),Q2=J.filt
  if(AA.v==='jr')XA=XAS([['قيد','i'],['التاريخ','d'],['البيان','t'],['الحساب','t'],['مدين','n'],['دائن','n']],Q2.flatMap(e=>e.l.map(y=>[e.n,e.d,e.m,an(y[0]),y[1]||'',y[2]||''])),[4,5]);
  if(AA.v==='pl'){const ln2=(g,s)=>R.filter(y=>GR[y.k[0]]===g).map(y=>[an(y.k),s*bl(y)]);XA=XAS([['البند','t'],['المبلغ','n']],[['الإيرادات',''],...ln2('إيرادات',-1),['إجمالي الإيرادات',Rv],['مصروفات تشغيل النقل',''],...ln2('مصروفات تشغيل النقل',1),['إجمالي مصروفات تشغيل النقل',Ex],['الربح بعد مصروفات التشغيل',Rv-Ex],['هامش الربح بعد مصروفات التشغيل %',Rv?Math.round((Rv-Ex)/Rv*100):0],['الفائض بعد مصروفات النقل المسجلة',Rv-Ex]])}
  if(AA.v==='tb')h=`<div class="grid">${KC([['إجمالي الأصول حتى نهاية الفترة',M(A)],['الخصوم وحقوق الملكية حتى نهاية الفترة',M(L)],['إيرادات الفترة',M(Rv)],['مصروفات تشغيل النقل خلال الفترة',M(Ex)],['الربح بعد مصروفات التشغيل للفترة',M(Rv-Ex)],['ميزان الأرصدة الختامية',Math.abs(sum(C,bl))<.01?'<span class="chip g">متوازن</span>':'<span class="chip r">غير متوازن</span>']],1)}</div><div class="card"><div class="tw"><table><thead><tr>${H(['الرمز','الحساب','مدين الفترة','دائن الفترة','رصيد مدين حتى النهاية','رصيد دائن حتى النهاية'])}</tr></thead><tbody>${C.map(t=>{const p=T[t.k]||{d:0,c:0};return`<tr><td>${cd(t.k)}<td>${an(t.k)}<td>${mm(p.d)}<td>${mm(p.c)}<td>${mm(Math.max(0,bl(t)))}<td>${mm(Math.max(0,-bl(t)))}</tr>`}).join('')}</tbody><tfoot><tr style="font-weight:700"><td colspan="2">الإجمالي<td>${M(sum(R,t=>t.d))}<td>${M(sum(R,t=>t.c))}<td>${M(sum(C,t=>Math.max(0,bl(t))))}<td>${M(sum(C,t=>Math.max(0,-bl(t))))}</tr></tfoot></table></div></div>`;
- if(AA.v==='sa'){const k=AA.a,ln=e=>e.l.filter(y=>y[0]===k),pre=AA.f?J.filter(e=>e.d<AA.f).reduce((s,e)=>s+ln(e).reduce((u,y)=>u+y[1]-y[2],0),0):0,bs=v=>M(Math.abs(v))+(v>=0?' مدين':' دائن');let run=pre,td=0,tc=0;
+ if(AA.v==='sa'){const k=AA.a,ln=e=>e.l.filter(y=>y[0]===k),pre=J.filter(e=>!e.d||(AA.f&&e.d<AA.f)).reduce((s,e)=>s+ln(e).reduce((u,y)=>u+y[1]-y[2],0),0),bs=v=>M(Math.abs(v))+(v>=0?' مدين':' دائن');let run=pre,td=0,tc=0;
   const rows=Q2.filter(e=>ln(e).length).map(e=>{const x=ln(e).reduce((s,y)=>[s[0]+y[1],s[1]+y[2]],[0,0]);td+=x[0];tc+=x[1];run+=x[0]-x[1];return `<tr><td>${e.n}<td>${e.d?sd(e.d):''}<td>${e.m}<td>${mm(x[0])}<td>${mm(x[1])}<td>${bs(run)}</tr>`}).join('');
   let bal=pre;const side=v=>[Math.abs(v),v>=0?'مدين':'دائن'];
   XA=XAS([['قيد','i'],['التاريخ','d'],['البيان','t'],['مدين','n'],['دائن','n'],['الرصيد','n'],['طبيعة الرصيد','t']],[['','','رصيد سابق','','',...side(pre)],...Q2.filter(e=>ln(e).length).map(e=>{const y=ln(e).reduce((s,z)=>[s[0]+z[1],s[1]+z[2]],[0,0]);bal+=y[0]-y[1];return[e.n,e.d,e.m,y[0]||'',y[1]||'',...side(bal)]})],[3,4],k?' '+an(k):'');
