@@ -127,4 +127,4 @@ assert.match(shipmentPermissionsMigration, /driver_read_own_shipments/i, "Driver
 assert.match(shipmentPermissionsMigration, /driver_cancel_own_shipments/i, "Drivers may cancel only their own shipments.");
 assert.match(shipmentPermissionsMigration, /guard_driver_shipment_cancellation/i, "A database trigger must prevent edits to shipment business fields during cancellation.");
 assert.match(shipmentPermissionsMigration, /cancellation_reason/i, "Cancellation must preserve a reason for audit.");
-console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
+console.log("Quality checks passed: " + appSources.length + " external application script(s) parsed; privileged-secret scan clean.");
