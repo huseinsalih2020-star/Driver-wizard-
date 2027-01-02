@@ -653,7 +653,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   st=fresh();st.m={dr:[CU.driver_name],ex:expenseItems.slice(),cl:(pair[2].data||[]).map(x=>S(x.name)),car:(pair[3].data||[]).map(x=>S(x.plate))};
   st.ship=[];st.driverShipments=pair[4].data||[];st.led=[];st.pay=[];st.inp={};st.adv={};driverPortalReady=true;
  };
- const v=$('#v');\n v.addEventListener('click',async e=>{\n  const b=e.target.closest('[data-driver-cancel]');if(!b)return;\n  if(!CU||CU.role!=='driver'||!CU.allow_cancel_shipments)return toast('صلاحية إلغاء الشحنات غير مفعّلة لهذا الحساب.');\n  const id=Number(b.dataset.driverCancel),reason=$('#driver-cancel-reason-'+id)?.value.trim();\n  if(!Number.isSafeInteger(id)||!reason||reason.length<3)return toast('اكتب سبب الإلغاء (3 أحرف على الأقل).');\n  if(!confirm('تأكيد إلغاء الشحنة؟ سيتم الاحتفاظ بسجلها وسبب الإلغاء.'))return;\n  b.disabled=true;\n  try{const auth=await sb.auth.getUser();if(auth.error||!auth.data?.user)throw auth.error||new Error('انتهت جلسة الدخول.');const r=await sb.from('shipments').update({canceled_at:new Date().toISOString(),canceled_by:auth.data.user.id,cancellation_reason:reason}).eq('id',id).is('canceled_at',null).select('id').single();if(r.error)throw r.error;await loadAll();render();toast('تم إلغاء الشحنة مع الاحتفاظ بسجلها.')}catch(err){toast(errMsg(err));b.disabled=false}\n });\n const renderOriginal=render;
+ const v=$('#v');
+ v.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-driver-cancel]');if(!b)return;
+  if(!CU||CU.role!=='driver'||!CU.allow_cancel_shipments)return toast('صلاحية إلغاء الشحنات غير مفعّلة لهذا الحساب.');
+  const id=Number(b.dataset.driverCancel),reason=$('#driver-cancel-reason-'+id)?.value.trim();
+  if(!Number.isSafeInteger(id)||!reason||reason.length<3)return toast('اكتب سبب الإلغاء (3 أحرف على الأقل).');
+  if(!confirm('تأكيد إلغاء الشحنة؟ سيتم الاحتفاظ بسجلها وسبب الإلغاء.'))return;
+  b.disabled=true;
+  try{const auth=await sb.auth.getUser();if(auth.error||!auth.data?.user)throw auth.error||new Error('انتهت جلسة الدخول.');const r=await sb.from('shipments').update({canceled_at:new Date().toISOString(),canceled_by:auth.data.user.id,cancellation_reason:reason}).eq('id',id).is('canceled_at',null).select('id').single();if(r.error)throw r.error;await loadAll();render();toast('تم إلغاء الشحنة مع الاحتفاظ بسجلها.')}catch(err){toast(errMsg(err));b.disabled=false}
+ });
+ const renderOriginal=render;
  render=function(){
   if(!CU||CU.role!=='driver'){document.body.dataset.role=CU?CU.role:'';$('#nv').hidden=false;return renderOriginal()}
   document.body.dataset.role='driver';$('#nv').hidden=true;
