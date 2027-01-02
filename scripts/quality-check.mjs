@@ -105,8 +105,8 @@ assert.ok(!html.includes("sb.from('driver_openings').upsert"), "Opening balances
 assert.ok(!html.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
 assert.match(atomicOpeningMigration, /security invoker/i, "Atomic opening RPC must execute with caller privileges.");
 assert.ok(atomicOpeningMigration.includes("private.team_role() not in ('owner', 'editor')"), "Atomic opening RPC must enforce owner/editor roles.");
-assert.match(atomicOpeningMigration, /revoke all on function[\\s\\S]*from public, anon/i, "Atomic opening RPC must not be executable by public or anon.");
-assert.match(atomicOpeningMigration, /grant execute on function[\\s\\S]*to authenticated/i, "Atomic opening RPC must be executable by authenticated users.");
+assert.ok(atomicOpeningMigration.includes("revoke all on function public.app_save_driver_opening") && atomicOpeningMigration.includes("from public, anon"), "Atomic opening RPC must not be executable by public or anon.");
+assert.ok(atomicOpeningMigration.includes("grant execute on function public.app_save_driver_opening") && atomicOpeningMigration.includes("to authenticated"), "Atomic opening RPC must be executable by authenticated users.");
 assert.ok(atomicOpeningMigration.includes("on conflict (driver) do update"), "Driver opening row must be idempotently upserted.");
 assert.ok(atomicOpeningMigration.includes("on conflict (driver, item) do update"), "Opening expense rows must be idempotently upserted.");
 
