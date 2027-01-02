@@ -643,7 +643,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    sb.from('drivers').select('name').eq('name',CU.driver_name).maybeSingle(),
    sb.from('expense_items').select('name,sort_order').order('sort_order'),
    sb.from('clients').select('name').order('name'),
-   sb.from('vehicles').select('plate').order('plate')
+   sb.from('vehicles').select('plate').order('plate'),
+   sb.from('shipments').select('id,serial,ship_date,client,item,vehicle,trips,cubic,price,created_at,canceled_at,cancellation_reason').eq('driver',CU.driver_name).order('created_at',{ascending:false}).limit(30)
   ]);
   if(pair[0].error){driverPortalError=errMsg(pair[0].error);throw pair[0].error}
   if(!pair[0].data){driverPortalError='اسم السائق المرتبط غير موجود في سجل السائقين.';throw new Error(driverPortalError)}
@@ -685,7 +686,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    '<label id="driver-amount-field">المبلغ بالجنيه<input id="driver-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>'+
    '<label id="driver-note-field">ملاحظة (اختياري)<input id="driver-note" type="text" maxlength="500" dir="auto"></label>'+
    '<p class="sub">تُسجّل الحركة باسمك تلقائيًا. لا يمكنك تعديل الشحنات أو الحركات أو حذفها.</p>'+
-   '<button class="b" id="driver-submit" type="submit">تسجيل</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>';
+   '<button class="b" id="driver-submit" type="submit">تسجيل</button><p id="driver-message" class="sub" role="status" aria-live="polite"></p></form></section>'+(CU.allow_cancel_shipments?'<section class="driver-panel"><h2>شحناتي المسجلة</h2><p class="sub">إلغاء الشحنات التي سجلتها بنفسك فقط، مع الاحتفاظ بسجل الشحنة وسبب الإلغاء.</p><div class="tw"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>السيارة</th><th>الكمية</th><th>الحالة / الإجراء</th></tr></thead><tbody>'+(st.driverShipments||[]).map(r=>'<tr><td>'+safe(r.serial)+'</td><td>'+safe(r.ship_date)+'</td><td>'+safe(r.client)+'</td><td>'+safe(r.vehicle)+'</td><td>'+safe(r.cubic)+' م³</td><td>'+(r.canceled_at?'<span class="chip r">ملغاة</span><div class="sub">'+safe(r.cancellation_reason||'')+'</div>':'<input id="driver-cancel-reason-'+safe(r.id)+'" maxlength="500" placeholder="سبب الإلغاء" style="min-width:140px"><button type="button" class="b r s" data-driver-cancel="'+safe(r.id)+'">إلغاء الشحنة</button>')+'</td></tr>').join('')+'</tbody></table></div></section>':'');
   let kind=CU.allow_custody?'c':CU.allow_expenses?'x':CU.allow_shipments?'s':null;
   const custody=$('#driver-custody'),expense=$('#driver-expense'),shipment=$('#driver-shipment');
   const custodyFields=$('#driver-custody-fields'),expenseField=$('#driver-expense-field'),shipmentFields=$('#driver-shipment-fields');
@@ -725,6 +726,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
    btn.disabled=true;msg.textContent='جارٍ التسجيل...';
    try{
     if(kind==='s'){
+     if(!CU.allow_shipments)throw new Error('صلاحية تسجيل الشحنات غير مفعّلة لهذا الحساب.');
      const tripsValue=Number(trips.value),cubicValue=Number(cubic.value),priceValue=Number(price.value);
      if(!Number.isInteger(tripsValue)||tripsValue<=0||!positiveFinite(cubicValue)||!positiveFinite(priceValue)){msg.textContent='أدخل عدد نقلات صحيحًا وكمية وسعرًا أكبر من صفر.';return}
      let clientName=shipmentClient.value,vehicleName=shipmentVehicle.value;
