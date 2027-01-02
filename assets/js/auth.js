@@ -124,6 +124,8 @@ v.onchange=e=>{const t=e.target;
  if(t.dataset.uperm){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.uperm,k=t.dataset.perm,existing=US.find(x=>x.username===u);if(!existing||!['allow_custody','allow_expenses','allow_gps','allow_shipments','allow_cancel_shipments'].includes(k))return render();const value=!!t.checked;return run(async()=>{const x=await sb.from('team_members').update({[k]:value}).eq('username',O(u)).select('username,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments').single();if(x.error)throw x.error;if(!x.data)throw new Error('لم يتم تحديث صلاحيات المستخدم')},'تم تحديث صلاحية المستخدم')}
  if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value,existing=US.find(x=>x.username===u);if(r==='driver'&&existing&&existing.role!=='driver'){toast('لإسناد دور driver استخدم نموذج إنشاء الحساب مع اختيار السائق المرتبط.');render();return}return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
+const LOGIN_USERNAME_KEY='driverwizard.login.username';
+try{const savedLoginName=sessionStorage.getItem(LOGIN_USERNAME_KEY);if(savedLoginName)$('#lu').value=savedLoginName;$('#lu').addEventListener('input',()=>{try{sessionStorage.setItem(LOGIN_USERNAME_KEY,$('#lu').value)}catch(e){}})}catch(e){}
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
   const u=await sb.auth.getUser();
