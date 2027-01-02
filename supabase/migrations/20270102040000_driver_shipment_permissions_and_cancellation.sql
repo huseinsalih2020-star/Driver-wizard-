@@ -100,4 +100,36 @@ on public.shipments to authenticated;
 grant update (allow_shipments, allow_cancel_shipments)
 on public.team_members to authenticated;
 
+
+-- The shipments table already has a table-level UPDATE grant for the
+-- administrative editor workflow. RLS alone cannot constrain which columns
+-- a driver changes, so enforce a strict transition at the trigger boundary.
+create or replace function private.guard_driver_shipment_cancellation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if (select private.team_role()) = 'driver'::text then
+    if old.canceled_at is not null
+       or new.canceled_at is null
+       or new.canceled_by is distinct from (select auth.uid())
+       or length(btrim(coalesce(new.cancellation_reason, ''))) not between 3 and 500
+       or (to_jsonb(new) - array['canceled_at','canceled_by','cancellation_reason'])
+          is distinct from
+          (to_jsonb(old) - array['canceled_at','canceled_by','cancellation_reason']) then
+      raise exception 'Driver may only cancel an own shipment once and must provide a reason'
+        using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function private.guard_driver_shipment_cancellation() from public, anon, authenticated;
+drop trigger if exists guard_driver_shipment_cancellation on public.shipments;
+create trigger guard_driver_shipment_cancellation
+before update on public.shipments
+for each row execute function private.guard_driver_shipment_cancellation();
+
 commit;
