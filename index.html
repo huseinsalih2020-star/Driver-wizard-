@@ -595,7 +595,7 @@ v.onchange=e=>{const t=e.target;
  if(t.id==='p1')return payHint();
  if(t.dataset.adv!=null){if(!canWrite())return toast('صلاحيات حسابك لا تسمح بتعديل أرصدة العملاء');const c=t.dataset.adv,a=Number(t.value);if(!Number.isFinite(a)||a<0)return toast('أدخل رصيدًا صحيحًا غير سالب');st.adv[c]=a;$('#cl').innerHTML=clrows();payHint();const ag=$('#ag');if(ag)ag.outerHTML=aging();
   sb.from('client_advances').upsert({client:O(c),amount:a}).then(r=>{if(r.error)toast(errMsg(r.error))});return}
- if(t.dataset.uperm){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.uperm,k=t.dataset.perm,existing=US.find(x=>x.username===u);if(!existing||!['allow_custody','allow_expenses','allow_gps','allow_shipments','allow_cancel_shipments'].includes(k))return render();const value=!!t.checked;return run(async()=>{const x=await sb.from('team_members').update({[k]:value}).eq('username',O(u)).select('username,allow_custody,allow_expenses,allow_gps').single();if(x.error)throw x.error;if(!x.data)throw new Error('لم يتم تحديث صلاحيات المستخدم')},'تم تحديث صلاحية المستخدم')}
+ if(t.dataset.uperm){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.uperm,k=t.dataset.perm,existing=US.find(x=>x.username===u);if(!existing||!['allow_custody','allow_expenses','allow_gps','allow_shipments','allow_cancel_shipments'].includes(k))return render();const value=!!t.checked;return run(async()=>{const x=await sb.from('team_members').update({[k]:value}).eq('username',O(u)).select('username,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments').single();if(x.error)throw x.error;if(!x.data)throw new Error('لم يتم تحديث صلاحيات المستخدم')},'تم تحديث صلاحية المستخدم')}
  if(t.dataset.urole){if(!canManageUsers())return toast('إدارة المستخدمين متاحة للمالك فقط');const u=t.dataset.urole,r=t.value,existing=US.find(x=>x.username===u);if(r==='driver'&&existing&&existing.role!=='driver'){toast('لإسناد دور driver استخدم نموذج إنشاء الحساب مع اختيار السائق المرتبط.');render();return}return run(async()=>{const x=await sb.from('team_members').update({role:r}).eq('username',O(u));if(x.error)throw x.error},'تم تغيير الدور')}
  return oldChange(e)};
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
@@ -647,12 +647,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   ]);
   if(pair[0].error){driverPortalError=errMsg(pair[0].error);throw pair[0].error}
   if(!pair[0].data){driverPortalError='اسم السائق المرتبط غير موجود في سجل السائقين.';throw new Error(driverPortalError)}
-  for(let i=1;i<4;i++)if(pair[i].error){driverPortalError=errMsg(pair[i].error);throw pair[i].error}
+  for(let i=1;i<5;i++)if(pair[i].error){driverPortalError=errMsg(pair[i].error);throw pair[i].error}
   expenseItems=(pair[1].data||[]).map(x=>S(x.name));
   st=fresh();st.m={dr:[CU.driver_name],ex:expenseItems.slice(),cl:(pair[2].data||[]).map(x=>S(x.name)),car:(pair[3].data||[]).map(x=>S(x.plate))};
-  st.ship=[];st.led=[];st.pay=[];st.inp={};st.adv={};driverPortalReady=true;
+  st.ship=[];st.driverShipments=pair[4].data||[];st.led=[];st.pay=[];st.inp={};st.adv={};driverPortalReady=true;
  };
- const renderOriginal=render;
+ const v=$('#v');\n v.addEventListener('click',async e=>{\n  const b=e.target.closest('[data-driver-cancel]');if(!b)return;\n  if(!CU||CU.role!=='driver'||!CU.allow_cancel_shipments)return toast('صلاحية إلغاء الشحنات غير مفعّلة لهذا الحساب.');\n  const id=Number(b.dataset.driverCancel),reason=$('#driver-cancel-reason-'+id)?.value.trim();\n  if(!Number.isSafeInteger(id)||!reason||reason.length<3)return toast('اكتب سبب الإلغاء (3 أحرف على الأقل).');\n  if(!confirm('تأكيد إلغاء الشحنة؟ سيتم الاحتفاظ بسجلها وسبب الإلغاء.'))return;\n  b.disabled=true;\n  try{const auth=await sb.auth.getUser();if(auth.error||!auth.data?.user)throw auth.error||new Error('انتهت جلسة الدخول.');const r=await sb.from('shipments').update({canceled_at:new Date().toISOString(),canceled_by:auth.data.user.id,cancellation_reason:reason}).eq('id',id).is('canceled_at',null).select('id').single();if(r.error)throw r.error;await loadAll();render();toast('تم إلغاء الشحنة مع الاحتفاظ بسجلها.')}catch(err){toast(errMsg(err));b.disabled=false}\n });\n const renderOriginal=render;
  render=function(){
   if(!CU||CU.role!=='driver'){document.body.dataset.role=CU?CU.role:'';$('#nv').hidden=false;return renderOriginal()}
   document.body.dataset.role='driver';$('#nv').hidden=true;
