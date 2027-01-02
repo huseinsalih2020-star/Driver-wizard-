@@ -118,7 +118,7 @@ create or replace function private.guard_driver_shipment_cancellation()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if (select private.team_role()) = 'driver'::text then
     if old.canceled_at is not null
@@ -134,7 +134,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.guard_driver_shipment_cancellation() from public, anon, authenticated;
 drop trigger if exists guard_driver_shipment_cancellation on public.shipments;
