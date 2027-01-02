@@ -13,6 +13,9 @@ const driverPermissionsMigration = readFileSync(new URL("../supabase/migrations/
 const atomicOpeningMigration = readFileSync(new URL("../supabase/migrations/20270102030000_atomic_driver_opening_save.sql", import.meta.url), "utf8");
 const shipmentPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102040000_driver_shipment_permissions_and_cancellation.sql", import.meta.url), "utf8");
 assert.equal(appSources.length, 4, "All four application modules must be present.");
+assert.match(html, /assets\/css\/app\.css/, "Application stylesheet must be externalized.");
+for (const file of appFiles) assert.ok(html.includes("./assets/js/" + file), "Missing application asset reference: " + file);
+assert.doesNotMatch(html, /<script defer>\s*[\s\S]*?<\/script>/i, "Application code must not remain inline.");
 for (const [index, source] of appSources.entries()) {
   new Script(source, { filename: "assets/js/" + appFiles[index] });
 }
@@ -107,8 +110,8 @@ assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permi
 assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
 
 assert.ok(appSource.includes("sb.rpc('app_save_driver_opening'"), "Opening balances must be saved through one atomic Supabase RPC.");
-assert.ok(!html.includes("sb.from('driver_openings').upsert"), "Opening balances must not be split across client-side writes.");
-assert.ok(!html.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
+assert.ok(!appSource.includes("sb.from('driver_openings').upsert"), "Opening balances must not be split across client-side writes.");
+assert.ok(!appSource.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
 assert.match(atomicOpeningMigration, /security invoker/i, "Atomic opening RPC must execute with caller privileges.");
 assert.ok(atomicOpeningMigration.includes("private.team_role() not in ('owner', 'editor')"), "Atomic opening RPC must enforce owner/editor roles.");
 assert.ok(atomicOpeningMigration.includes("revoke all on function public.app_save_driver_opening") && atomicOpeningMigration.includes("from public, anon"), "Atomic opening RPC must not be executable by public or anon.");
