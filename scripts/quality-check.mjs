@@ -8,6 +8,7 @@ const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/202
 const driverCustodySourceMigration = readFileSync(new URL("../supabase/migrations/20261228001155_driver_custody_source.sql", import.meta.url), "utf8");
 const driverPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102010000_per_user_driver_permissions.sql", import.meta.url), "utf8");
 const atomicOpeningMigration = readFileSync(new URL("../supabase/migrations/20270102030000_atomic_driver_opening_save.sql", import.meta.url), "utf8");
+const shipmentPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102040000_driver_shipment_permissions_and_cancellation.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -39,7 +40,7 @@ assert.match(html, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner us
 assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
 assert.match(html, /p_driver:r==='driver'\?d:null/, "Driver account creation must pass the selected driver to the existing RPC.");
 assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
-assert.match(html, /select\('username,role,driver_name,allow_custody,allow_expenses,allow_gps'\)/, "Authenticated team member context must include individual driver permissions.");
+assert.match(html, /select\('username,role,driver_name,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments'\)/, "Authenticated team member context must include individual driver permissions.");
 assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
 assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
@@ -52,7 +53,9 @@ const driverPortal = html.split("/* واجهة السائق: الإدخال فق
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
 assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
 assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
-assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.(?:select|update|delete)\s*\(/, "Driver portal must not read, update, or delete shipment rows.");
+assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.select\s*\(/, "Driver portal must read its own shipment cancellation history.");
+assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.update\s*\(/, "Driver portal must soft-cancel shipments with an audit reason.");
+assert.doesNotMatch(driverPortal, /\.from\(['"]shipments['"]\)\.delete\s*\(/, "Driver portal must never hard-delete shipments.");
 assert.doesNotMatch(driverPortal, /\.from\(['"]ledger['"]\)\.(?:update|delete)\s*\(/, "Driver portal must not update or delete ledger entries.");
 assert.match(driverPortal, /!expenseItems\.some\(x=>O\(x\)===exp\)/, "Driver expenses must use an existing expense item.");
 assert.match(driverPortal, /driver-source/, "Driver custody entries must capture the source.");
@@ -87,6 +90,8 @@ assert.match(html, /data-uperm=/, "Owner user management must expose individual 
 assert.match(html, /data-perm="allow_custody"/, "Custody permission control is missing.");
 assert.match(html, /data-perm="allow_expenses"/, "Expense permission control is missing.");
 assert.match(html, /data-perm="allow_gps"/, "GPS permission control is missing.");
+assert.match(html, /data-perm="allow_shipments"/, "Shipment creation permission control is missing.");
+assert.match(html, /data-perm="allow_cancel_shipments"/, "Shipment cancellation permission control is missing.");
 assert.match(html, /driver_has_permission|allow_custody/, "Driver portal must consume server-managed permission fields.");
 assert.match(driverPermissionsMigration, /allow_custody boolean not null default true/i, "Existing driver custody access must be preserved during migration.");
 assert.match(driverPermissionsMigration, /alter column allow_custody set default false/i, "New driver accounts must default to no custody permission.");
@@ -110,4 +115,12 @@ assert.ok(atomicOpeningMigration.includes("grant execute on function public.app_
 assert.ok(atomicOpeningMigration.includes("on conflict (driver) do update"), "Driver opening row must be idempotently upserted.");
 assert.ok(atomicOpeningMigration.includes("on conflict (driver, item) do update"), "Opening expense rows must be idempotently upserted.");
 
+assert.match(shipmentPermissionsMigration, /allow_shipments boolean not null default true/i, "Existing driver shipment creation must be preserved during migration.");
+assert.match(shipmentPermissionsMigration, /alter column allow_shipments set default false/i, "New accounts must default to no shipment creation permission.");
+assert.match(shipmentPermissionsMigration, /driver_has_permission\('shipments'\)/i, "Shipment creation must be enforced by RLS.");
+assert.match(shipmentPermissionsMigration, /driver_has_permission\('cancel_shipments'\)/i, "Shipment cancellation must be enforced by RLS.");
+assert.match(shipmentPermissionsMigration, /driver_read_own_shipments/i, "Drivers may read only their own shipment history.");
+assert.match(shipmentPermissionsMigration, /driver_cancel_own_shipments/i, "Drivers may cancel only their own shipments.");
+assert.match(shipmentPermissionsMigration, /guard_driver_shipment_cancellation/i, "A database trigger must prevent edits to shipment business fields during cancellation.");
+assert.match(shipmentPermissionsMigration, /cancellation_reason/i, "Cancellation must preserve a reason for audit.");
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
