@@ -658,6 +658,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CU&&!dg.o
   document.body.dataset.role='driver';$('#nv').hidden=true;
   $('#me').textContent=CU.username+' · سائق';$('#rg').textContent='';$('#sy').textContent='';
   if(!driverPortalReady){$('#v').innerHTML='<section class="driver-panel"><h2>تعذر تهيئة بوابة السائق</h2><p id="driver-init-error" class="sub"></p><p class="sub">يرجى مراجعة مطابقة الاسم وصلاحيات القراءة في قاعدة البيانات.</p></section>';$('#driver-init-error').textContent=driverPortalError||'لم تكتمل قراءة بيانات السائق.';return}
+  if(!CU.allow_custody&&!CU.allow_expenses&&!CU.allow_gps){
+   $('#v').innerHTML='<section class="driver-panel"><h2>بوابة السائق</h2><p><b>'+String(CU.driver_name).replace(/[&<>"']/g,'')+'</b></p><p class="sub" role="status">لا توجد صلاحيات مفعّلة لحسابك حاليًا. يرجى التواصل مع الإدارة لتفعيل الصلاحيات المطلوبة.</p></section>';return;
+  }
   const safe=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const opts=a=>a.map(x=>'<option value="'+safe(O(x))+'">'+safe(O(x))+'</option>').join('');
   const expenseOpts=opts(expenseItems),clientOpts=opts(st.m.cl),vehicleOpts=opts(st.m.car);
