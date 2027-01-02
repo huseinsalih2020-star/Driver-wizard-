@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const start = html.indexOf("function jl(){");
-const end = html.indexOf("\nfunction acc()", start);
+const app = readFileSync(new URL("../assets/js/core.js", import.meta.url), "utf8");
+const start = app.indexOf("function jl(){");
+const end = app.indexOf("\nfunction acc()", start);
 assert.ok(start >= 0 && end > start, "Could not locate the accounting journal generator.");
-const source = html.slice(start, end);
+const source = app.slice(start, end);
 const journal = runInNewContext(source + "\njl", {
   st: {
     ship: [["2027-01-02", "عميل تجريبي", "رمل", "رمل", 101, "سائق تجريبي", "سيارة 1", 1, 10, 50]],
