@@ -7,6 +7,7 @@ const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228
 const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/20261228021500_driver_shipment_entry.sql", import.meta.url), "utf8");
 const driverCustodySourceMigration = readFileSync(new URL("../supabase/migrations/20261228001155_driver_custody_source.sql", import.meta.url), "utf8");
 const driverPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102010000_per_user_driver_permissions.sql", import.meta.url), "utf8");
+const atomicOpeningMigration = readFileSync(new URL("../supabase/migrations/20270102030000_atomic_driver_opening_save.sql", import.meta.url), "utf8");
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
@@ -98,5 +99,15 @@ assert.doesNotMatch(driverPermissionsMigration, /entered_by\s+is\s+null/i, "The 
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('expenses'\)\)/i, "Expense inserts must be checked by RLS.");
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('gps'\)\)/i, "GPS writes must be checked by RLS.");
 assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
+
+assert.ok(html.includes("sb.rpc('app_save_driver_opening'"), "Opening balances must be saved through one atomic Supabase RPC.");
+assert.ok(!html.includes("sb.from('driver_openings').upsert"), "Opening balances must not be split across client-side writes.");
+assert.ok(!html.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
+assert.match(atomicOpeningMigration, /security invoker/i, "Atomic opening RPC must execute with caller privileges.");
+assert.ok(atomicOpeningMigration.includes("private.team_role() not in ('owner', 'editor')"), "Atomic opening RPC must enforce owner/editor roles.");
+assert.ok(atomicOpeningMigration.includes("revoke all on function public.app_save_driver_opening") && atomicOpeningMigration.includes("from public, anon"), "Atomic opening RPC must not be executable by public or anon.");
+assert.ok(atomicOpeningMigration.includes("grant execute on function public.app_save_driver_opening") && atomicOpeningMigration.includes("to authenticated"), "Atomic opening RPC must be executable by authenticated users.");
+assert.ok(atomicOpeningMigration.includes("on conflict (driver) do update"), "Driver opening row must be idempotently upserted.");
+assert.ok(atomicOpeningMigration.includes("on conflict (driver, item) do update"), "Opening expense rows must be idempotently upserted.");
 
 console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
