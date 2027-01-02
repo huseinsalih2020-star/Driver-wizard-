@@ -100,14 +100,14 @@ assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permi
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('gps'\)\)/i, "GPS writes must be checked by RLS.");
 assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
 
-console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
-assert.match(html, /sb\\.rpc\\('app_save_driver_opening'/, "Opening balances must be saved through one atomic Supabase RPC.");
-assert.doesNotMatch(html, /sb\\.from\\('driver_openings'\\)\\.upsert/, "Opening balances must not be split across client-side writes.");
-assert.doesNotMatch(html, /sb\\.from\\('opening_expenses'\\)\\.upsert/, "Opening expenses must share the atomic RPC transaction.");
+assert.ok(html.includes("sb.rpc('app_save_driver_opening'"), "Opening balances must be saved through one atomic Supabase RPC.");
+assert.ok(!html.includes("sb.from('driver_openings').upsert"), "Opening balances must not be split across client-side writes.");
+assert.ok(!html.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
 assert.match(atomicOpeningMigration, /security invoker/i, "Atomic opening RPC must execute with caller privileges.");
-assert.match(atomicOpeningMigration, /private\\.team_role\\(\\) not in \\('owner', 'editor'\\)/, "Atomic opening RPC must enforce owner/editor roles.");
+assert.ok(atomicOpeningMigration.includes("private.team_role() not in ('owner', 'editor')"), "Atomic opening RPC must enforce owner/editor roles.");
 assert.match(atomicOpeningMigration, /revoke all on function[\\s\\S]*from public, anon/i, "Atomic opening RPC must not be executable by public or anon.");
 assert.match(atomicOpeningMigration, /grant execute on function[\\s\\S]*to authenticated/i, "Atomic opening RPC must be executable by authenticated users.");
-assert.match(atomicOpeningMigration, /on conflict \\(driver\\) do update/i, "Driver opening row must be idempotently upserted.");
-assert.match(atomicOpeningMigration, /on conflict \\(driver, item\\) do update/i, "Opening expense rows must be idempotently upserted.");
+assert.ok(atomicOpeningMigration.includes("on conflict (driver) do update"), "Driver opening row must be idempotently upserted.");
+assert.ok(atomicOpeningMigration.includes("on conflict (driver, item) do update"), "Opening expense rows must be idempotently upserted.");
 
+console.log("Quality checks passed: " + inlineScripts.length + " inline script(s) parsed; privileged-secret scan clean.");
