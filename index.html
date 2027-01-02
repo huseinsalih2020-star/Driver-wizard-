@@ -496,7 +496,7 @@ async function loadAll(){
  const [dr,car,cl,ex,sh,lg,op,oe,ad,cp]=await Promise.all([pg('drivers','name','name'),pg('vehicles','plate','plate'),pg('clients','name','name'),pg('expense_items','name,sort_order','sort_order'),pg('shipments','id,serial,ship_date,client,item,kind,driver,vehicle,trips,cubic,price,canceled_at','serial'),pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item,vehicle','id').then(x=>(HV=true,x),()=>(HV=false,pg('ledger','id,entry_date,kind,driver,amount,note,source_type,source_name,charge,charge_name,expense_item','id'))),pg('driver_openings','*','driver'),pg('opening_expenses','*','driver'),pg('client_advances','*','client'),pg('client_payments','id,paid_on,client,amount,method,note','id')]);
  const s=fresh();
  s.m={dr:dr.map(r=>r.name).sort(ar),car:car.map(r=>r.plate).sort(),cl:cl.map(r=>r.name).sort(ar),ex:ex.map(r=>r.name)};
- s.ship=sh.map(r=>[r.ship_date,r.client,r.kind,r.item,r.serial,r.driver,r.vehicle,r.trips,+r.cubic,+r.price,r.id]);
+ s.ship=sh.map(r=>[r.ship_date,r.client,r.kind,r.item,r.serial,r.driver,r.vehicle,r.trips,+r.cubic,+r.price,r.id,r.canceled_at]);
  s.led=lg.map(r=>r.kind==='c'?{id:r.id,d:r.entry_date,k:'c',dr:r.driver,a:+r.amount,t:r.note||'',s:r.source_type,n:r.source_name||'',g:r.charge,gn:r.charge_name||''}:{id:r.id,d:r.entry_date,k:'x',dr:r.driver,a:+r.amount,t:r.note||'',c:r.expense_item,v:r.vehicle||''});
  op.forEach(o=>{s.inp[o.driver]={d:+o.direct,a:+o.from_sand,b:+o.from_stone,o:+o.from_other,e:[]}});
  oe.forEach(o=>{const x=s.inp[o.driver]||(s.inp[o.driver]={d:0,a:0,b:0,o:0,e:[]}),i=s.m.ex.indexOf(o.item);if(i>=0)x.e[i]=+o.amount});
