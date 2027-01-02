@@ -49,8 +49,8 @@ begin
 
   if exists (
     select 1
-    from jsonb_array_elements(p_expenses) e
-    group by e->>'item'
+    from jsonb_array_elements(p_expenses) as x(value)
+    group by value->>'item'
     having count(*) > 1
   ) then
     raise exception 'Duplicate expense item' using errcode = '22023';
