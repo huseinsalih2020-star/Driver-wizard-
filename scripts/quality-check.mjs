@@ -19,6 +19,12 @@ assert.doesNotMatch(html, /<script defer>\s*[\s\S]*?<\/script>/i, "Application c
 for (const [index, source] of appSources.entries()) {
   new Script(source, { filename: "assets/js/" + appFiles[index] });
 }
+assert.match(appSources[0], /function setLoading\(b\)\{const login=\$\('#lg'\);\$\('#ld'\)\.hidden=!b\|\|!!\(login&&!login\.hidden\)\}/, "Loading overlay must not cover an interactive login form.");
+const loginCss = readFileSync(new URL("../assets/css/app.css", import.meta.url), "utf8");
+assert.match(loginCss, /#lg\{position:fixed;inset:0;z-index:60;/, "Login overlay must remain above the loading overlay.");
+const orderedScripts = appFiles.map(file => html.indexOf('./assets/js/' + file));
+assert.ok(orderedScripts.every((position, index) => position >= 0 && (index === 0 || position > orderedScripts[index - 1])), "Application scripts must load in dependency order.");
+assert.equal((html.match(/<script defer src=\"\.\/assets\/js\//g) || []).length, appFiles.length, "All application scripts must use deferred loading.");
 
 const forbiddenSecrets = [
   /sb_secret_[A-Za-z0-9_-]+/i,
