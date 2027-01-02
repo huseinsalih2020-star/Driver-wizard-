@@ -34,6 +34,12 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          cp -R assets _site/assets
+          test -s _site/assets/css/app.css
+          test -s _site/assets/js/core.js
+          test -s _site/assets/js/auth.js
+          test -s _site/assets/js/driver-portal.js
+          test -s _site/assets/js/gps.js
 
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
