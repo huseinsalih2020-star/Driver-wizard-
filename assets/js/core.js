@@ -15,7 +15,7 @@ const KC=(a,s)=>a.map(([x,y])=>`<div class="k"><span>${x}</span><b${s?' class="s
 function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
 /* أي < > " قادمة من قاعدة البيانات تُستبدل قبل العرض حتى لا تتحول إلى كود، ويُعاد الأصل عند الحفظ */
 const ORIG=new Map(),S=v=>{if(typeof v!=='string'||!/[&<>"'`]/.test(v))return v;const s=v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/`/g,'&#96;');ORIG.set(s,v);return s},O=v=>ORIG.has(v)?ORIG.get(v):v,OR=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,O(v)]));
-function setLoading(b){$('#ld').hidden=!b}
+function setLoading(b){const login=$('#lg');$('#ld').hidden=!b||!!(login&&!login.hidden)}
 try{const t=localStorage.getItem('custody-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 $('#th').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches,t=dark?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('custody-theme',t)}catch(e){}};
 $('#pr').onclick=()=>window.print();
