@@ -61,6 +61,8 @@ assert.match(driverPortal, /!expenseItems\.some\(x=>O\(x\)===exp\)/, "Driver exp
 assert.match(driverPortal, /driver-source/, "Driver custody entries must capture the source.");
 assert.match(driverPortal, /driver-shipment-client/, "Driver shipment entries must capture a customer.");
 assert.match(driverPortal, /driver-shipment-vehicle/, "Driver shipment entries must capture a vehicle.");
+assert.match(driverPortal, /const canRegister=!!\(CU\.allow_custody\|\|CU\.allow_expenses\|\|CU\.allow_shipments\)/, "The transaction entry panel must be hidden when a driver has no transaction permissions.");
+assert.match(driverPortal, /\(canRegister\?\x27<section class="driver-panel"><h2>تسجيل حركة جديدة/, "GPS-only and cancellation-only drivers must not see an empty transaction form.");
 assert.match(driverShipmentMigration, /create policy drivers_insert_shipments[\s\S]*?for insert to authenticated/i, "Drivers must have a scoped shipment INSERT policy.");
 assert.match(driverShipmentMigration, /driver = \(select private\.my_driver\(\)\)/, "Driver shipments must be bound to the authenticated driver's identity.");
 assert.match(driverShipmentMigration, /create policy drivers_read_clients/i, "Drivers must be able to select registered clients.");
