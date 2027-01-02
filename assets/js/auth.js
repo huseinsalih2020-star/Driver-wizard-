@@ -126,16 +126,22 @@ v.onchange=e=>{const t=e.target;
  return oldChange(e)};
 function showLogin(msg){CU=null;document.body.dataset.role='';$('#lg').hidden=false;$('#le').textContent=msg||'';$('#lp').value='';$('#lu').focus()}
 async function enter(){
- const u=await sb.auth.getUser();if(!u.data||!u.data.user)return showLogin();
- const r=await sb.from('team_members').select('username,role,driver_name,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments').eq('email',u.data.user.email).maybeSingle();
- if(r.error||!r.data){await sb.auth.signOut();return showLogin('هذا الحساب غير مضاف إلى الفريق')}
- CU=r.data;document.body.dataset.role=CU.role;
- setLoading(true);try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date()}catch(e){toast(errMsg(e))}finally{setLoading(false)}
- $('#lg').hidden=true;$('#me').textContent=CU.username+' · '+CU.role;render()}
-$('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb2');b.disabled=true;$('#le').textContent='';
- try{const x=await sb.auth.signInWithPassword({email:await uemail($('#lu').value),password:$('#lp').value});if(x.error)throw x.error;await enter()}
- catch(err){$('#le').textContent=(err&&(err.status===400||/invalid login/i.test(err.message||'')))?'اسم المستخدم أو كلمة السر غير صحيحة':'تعذّر الاتصال، حاول مرة أخرى'}
- b.disabled=false};
+  const u=await sb.auth.getUser();
+  if(u.error)throw u.error;
+  if(!u.data||!u.data.user)throw new Error('لم يتم استلام جلسة دخول صالحة من خدمة المصادقة.');
+  const r=await sb.from('team_members').select('username,role,driver_name,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments').eq('email',u.data.user.email).maybeSingle();
+  if(r.error)throw new Error('تم التحقق من كلمة المرور، لكن تعذرت قراءة صلاحيات الحساب: '+r.error.message);
+  if(!r.data){await sb.auth.signOut();throw new Error('بيانات الدخول صحيحة، لكن الحساب غير مربوط بمستخدم داخل إدارة الفريق. راجع البريد المرتبط بالحساب في صفحة المستخدمين.')}
+  CU=r.data;document.body.dataset.role=CU.role;
+  setLoading(true);
+  try{await loadAll();if(CU.role==='owner')await loadUsers();lastSync=new Date()}
+  catch(e){CU=null;document.body.dataset.role='';throw new Error('تم التحقق من الحساب، لكن تعذر تحميل بيانات التطبيق: '+((e&&e.message)||String(e)))}
+  finally{setLoading(false)}
+  $('#lg').hidden=true;$('#me').textContent=CU.username+' · '+CU.role;render()}
+$('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb2'),username=$('#lu').value,password=$('#lp').value;b.disabled=true;$('#le').textContent='جارٍ التحقق من بيانات الدخول…';
+  try{const x=await sb.auth.signInWithPassword({email:await uemail(username),password});if(x.error)throw x.error;$('#le').textContent='تم التحقق، جارٍ تحميل بيانات الحساب…';await enter()}
+  catch(err){console.error('Driver-wizard login failed:',err);const m=(err&&err.message)||String(err);$('#le').textContent=(err&&(err.status===400||/invalid login|invalid credentials/i.test(m)))?'اسم المستخدم أو كلمة السر غير صحيحة':m.slice(0,220);$('#lp').value='';$('#lp').focus()}
+  finally{b.disabled=false}};
 $('#cpb').onclick=()=>{const d=$('#cf'),f=(id,l)=>`<label style="display:grid;gap:4px">${l}<input type="password" id="${id}" autocomplete="new-password" minlength="6" required></label>`;
  d.innerHTML=`<form class="dl" id="cpf" style="display:grid;gap:10px"><h2>تغيير كلمة السر</h2>${f('cp1','كلمة السر الجديدة (6 أحرف على الأقل)')}${f('cp2','تأكيد كلمة السر')}<p class="sub" id="cpe" style="color:var(--er)"></p><div class="row" style="justify-content:flex-end"><button type="button" class="b s" id="cpx">إلغاء</button><button class="b" id="cps">حفظ</button></div></form>`;
  d.showModal();$('#cpx').onclick=()=>d.close();
