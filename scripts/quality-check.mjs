@@ -3,19 +3,18 @@ import { Script } from "node:vm";
 import assert from "node:assert/strict";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const appFiles = ["core.js", "auth.js", "driver-portal.js", "gps.js"];
+const appSources = appFiles.map(file => readFileSync(new URL("../assets/js/" + file, import.meta.url), "utf8"));
+const appSource = appSources.join("\n");
 const driverRlsMigration = readFileSync(new URL("../supabase/migrations/20261228000310_allow_server_stamped_driver_entries.sql", import.meta.url), "utf8");
 const driverShipmentMigration = readFileSync(new URL("../supabase/migrations/20261228021500_driver_shipment_entry.sql", import.meta.url), "utf8");
 const driverCustodySourceMigration = readFileSync(new URL("../supabase/migrations/20261228001155_driver_custody_source.sql", import.meta.url), "utf8");
 const driverPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102010000_per_user_driver_permissions.sql", import.meta.url), "utf8");
 const atomicOpeningMigration = readFileSync(new URL("../supabase/migrations/20270102030000_atomic_driver_opening_save.sql", import.meta.url), "utf8");
 const shipmentPermissionsMigration = readFileSync(new URL("../supabase/migrations/20270102040000_driver_shipment_permissions_and_cancellation.sql", import.meta.url), "utf8");
-const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-  .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
-
-assert.ok(inlineScripts.length > 0, "No inline application scripts were found.");
-
-for (const [index, [, , source]] of inlineScripts.entries()) {
-  new Script(source, { filename: "index.html:inline-script-" + (index + 1) });
+assert.equal(appSources.length, 4, "All four application modules must be present.");
+for (const [index, source] of appSources.entries()) {
+  new Script(source, { filename: "assets/js/" + appFiles[index] });
 }
 
 const forbiddenSecrets = [
@@ -26,30 +25,30 @@ const forbiddenSecrets = [
 ];
 
 for (const pattern of forbiddenSecrets) {
-  assert.equal(pattern.test(html), false, "Potential privileged credential found: " + pattern);
+  assert.equal(pattern.test(appSource), false, "Potential privileged credential found: " + pattern);
 }
 
-assert.match(html, /sb_publishable_[A-Za-z0-9_-]+/, "Expected a Supabase publishable key configuration.");
-assert.match(html, /auth\.signInWithPassword\s*\(/, "Supabase password sign-in flow is missing.");
+assert.match(appSource, /sb_publishable_[A-Za-z0-9_-]+/, "Expected a Supabase publishable key configuration.");
+assert.match(appSource, /auth\.signInWithPassword\s*\(/, "Supabase password sign-in flow is missing.");
 
-assert.ok(html.includes("replace(/&/g,'&amp;')"), "HTML output encoding must escape ampersands.");
-assert.ok(html.includes("replace(/</g,'&lt;')"), "HTML output encoding must escape angle brackets.");
-assert.match(html, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(CU\.role\)/, "Application write-role guard is missing.");
-assert.match(html, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
-assert.match(html, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner user creation must offer the restricted driver role.");
-assert.match(html, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
-assert.match(html, /p_driver:r==='driver'\?d:null/, "Driver account creation must pass the selected driver to the existing RPC.");
-assert.match(html, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
-assert.match(html, /select\('username,role,driver_name,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments'\)/, "Authenticated team member context must include individual driver permissions.");
-assert.match(html, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
+assert.ok(appSource.includes("replace(/&/g,'&amp;')"), "HTML output encoding must escape ampersands.");
+assert.ok(appSource.includes("replace(/</g,'&lt;')"), "HTML output encoding must escape angle brackets.");
+assert.match(appSource, /const canWrite=\(\)=>!!CU&&\['owner','editor'\]\.includes\(CU\.role\)/, "Application write-role guard is missing.");
+assert.match(appSource, /const canManageUsers=\(\)=>!!CU&&CU\.role==='owner'/, "Owner-only user-management guard is missing.");
+assert.match(appSource, /\['owner','editor','viewer','driver'\]\.map\(r=>/, "Owner user creation must offer the restricted driver role.");
+assert.match(appSource, /async function run\(fn,m\)\{if\(!canWrite\(\)\)/, "Write operations must pass through the role guard.");
+assert.match(appSource, /p_driver:r==='driver'\?d:null/, "Driver account creation must pass the selected driver to the existing RPC.");
+assert.match(appSource, /if\(r==='driver'&&!d\)/, "Driver account creation must require an explicit driver binding.");
+assert.match(appSource, /select\('username,role,driver_name,allow_custody,allow_expenses,allow_gps,allow_shipments,allow_cancel_shipments'\)/, "Authenticated team member context must include individual driver permissions.");
+assert.match(appSource, /async function saveOpen\(n\)\{if\(!canWrite\(\)\)/, "Opening-balance writes must enforce the role guard.");
 
-assert.match(html, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
-assert.match(html, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.driver_name\)/, "Driver identity must resolve through the authenticated team member driver_name binding.");
-assert.match(html, /sb\.from\('expense_items'\)\.select\('name,sort_order'\)/, "Driver expense choices must come from existing expense items.");
-assert.match(html, /driver:CU\.driver_name/, "Driver ledger entries must use the authenticated driver_name binding.");
-assert.match(html, /const row=\{entry_date:date,kind:kind,driver:CU\.driver_name,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the authenticated driver_name and submitted fields.");
-assert.match(html, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
-const driverPortal = html.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("</script>")[0] ?? "";
+assert.match(appSource, /if\(!CU\|\|CU\.role!=='driver'\)return loadAllOriginal\(\)/, "Driver role must use the restricted data loader.");
+assert.match(appSource, /sb\.from\('drivers'\)\.select\('name'\)\.eq\('name',CU\.driver_name\)/, "Driver identity must resolve through the authenticated team member driver_name binding.");
+assert.match(appSource, /sb\.from\('expense_items'\)\.select\('name,sort_order'\)/, "Driver expense choices must come from existing expense items.");
+assert.match(appSource, /driver:CU\.driver_name/, "Driver ledger entries must use the authenticated driver_name binding.");
+assert.match(appSource, /const row=\{entry_date:date,kind:kind,driver:CU\.driver_name,amount:amount,note:note\|\|null\}/, "Driver submissions must bind the authenticated driver_name and submitted fields.");
+assert.match(appSource, /sb\.from\('ledger'\)\.insert\(row\)/, "Driver portal must submit ledger entries.");
+const driverPortal = appSource.split("/* واجهة السائق: الإدخال فقط؛ فرض الصلاحيات النهائي يتطلب RLS */")[1]?.split("/* Driver shifts + consent-based mobile GPS.")[0] ?? "";
 assert.ok(driverPortal.length > 0, "Driver portal implementation must be present.");
 assert.doesNotMatch(driverPortal, /\.from\(['"](?:client_payments|client_advances|team_members)['"]\)/, "Driver portal must not query unrelated business or user data.");
 assert.match(driverPortal, /\.from\(['"]shipments['"]\)\.insert\(/, "Driver portal must insert shipment rows.");
@@ -71,10 +70,10 @@ assert.match(driverShipmentMigration, /shipments_assign_serial/i, "Shipment seri
 assert.match(driverCustodySourceMigration, /source_type = any \(array\['ow'::text, 'cl'::text, 'dr'::text, 'ot'::text\]\)/i, "Driver custody source must support company, client, driver, and other.");
 assert.match(driverCustodySourceMigration, /created_by = \(select auth\.uid\(\)\)/, "Custody entries must remain bound to the authenticated user.");
 assert.match(driverPortal, /document\.body\.dataset\.role=CU\?CU\.role:''/, "Leaving the driver portal must restore the active role state.");
-assert.match(html, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
-assert.match(html, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
-assert.doesNotMatch(html, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
-assert.doesNotMatch(html, /alter\s+table/i, "The application must not instruct users to alter the database.");
+assert.match(appSource, /sb\.auth\.signOut\(\)/, "The visible logout control must sign out from Supabase.");
+assert.match(appSource, /showLogin\('تم تسجيل الخروج'\)/, "Successful logout must return to the login screen.");
+assert.doesNotMatch(appSource, /\$\('#rs'\)\.onclick=e=>\{const b=e\.target;if\(b\.dataset\.c\)/, "The logout control must not reset application data instead of signing out.");
+assert.doesNotMatch(appSource, /alter\s+table/i, "The application must not instruct users to alter the database.");
 
 assert.match(driverRlsMigration, /create policy editors_insert on public\.ledger[\s\S]*?for insert to authenticated/i, "Ledger must use the consolidated authenticated INSERT policy.");
 assert.match(driverRlsMigration, /driver = \(select private\.my_driver\(\)\)/, "Driver inserts must be bound to the authenticated driver's linked identity.");
@@ -82,19 +81,19 @@ assert.match(driverRlsMigration, /created_by = \(select auth\.uid\(\)\)/, "Drive
 assert.doesNotMatch(driverRlsMigration, /entered_by\s*=/, "The BEFORE INSERT trigger owns entered_by stamping; do not check it before trigger execution.");
 assert.match(driverRlsMigration, /kind = 'c'[\s\S]*?kind = 'x'/, "Driver policy must allow only the custody and expense entry shapes.");
 assert.doesNotMatch(driverRlsMigration, /create policy driver_portal_insert/i, "Do not add a second permissive ledger INSERT policy.");
-assert.match(html, /ok=d=>!!d&&\(!AA\.f\|\|d>=AA\.f\)/, "Undated opening balances must not enter period movements.");
-assert.match(html, /J\.filter\(e=>!e\.d\|\|\(AA\.f&&e\.d<AA\.f\)\)/, "Undated opening balances must remain in pre-period balances.");
-assert.match(html, /Object\.values\(B\)\.concat\(Object\.values\(T\)\)/, "Closing balances must combine opening and period movements.");
-assert.match(html, /Rv-Ex/, "Operating result must be derived from transport revenue less recorded transport expenses.");
+assert.match(appSource, /ok=d=>!!d&&\(!AA\.f\|\|d>=AA\.f\)/, "Undated opening balances must not enter period movements.");
+assert.match(appSource, /J\.filter\(e=>!e\.d\|\|\(AA\.f&&e\.d<AA\.f\)\)/, "Undated opening balances must remain in pre-period balances.");
+assert.match(appSource, /Object\.values\(B\)\.concat\(Object\.values\(T\)\)/, "Closing balances must combine opening and period movements.");
+assert.match(appSource, /Rv-Ex/, "Operating result must be derived from transport revenue less recorded transport expenses.");
 
 
-assert.match(html, /data-uperm=/, "Owner user management must expose individual driver permission controls.");
-assert.match(html, /data-perm="allow_custody"/, "Custody permission control is missing.");
-assert.match(html, /data-perm="allow_expenses"/, "Expense permission control is missing.");
-assert.match(html, /data-perm="allow_gps"/, "GPS permission control is missing.");
-assert.match(html, /data-perm="allow_shipments"/, "Shipment creation permission control is missing.");
-assert.match(html, /data-perm="allow_cancel_shipments"/, "Shipment cancellation permission control is missing.");
-assert.match(html, /driver_has_permission|allow_custody/, "Driver portal must consume server-managed permission fields.");
+assert.match(appSource, /data-uperm=/, "Owner user management must expose individual driver permission controls.");
+assert.match(appSource, /data-perm="allow_custody"/, "Custody permission control is missing.");
+assert.match(appSource, /data-perm="allow_expenses"/, "Expense permission control is missing.");
+assert.match(appSource, /data-perm="allow_gps"/, "GPS permission control is missing.");
+assert.match(appSource, /data-perm="allow_shipments"/, "Shipment creation permission control is missing.");
+assert.match(appSource, /data-perm="allow_cancel_shipments"/, "Shipment cancellation permission control is missing.");
+assert.match(appSource, /driver_has_permission|allow_custody/, "Driver portal must consume server-managed permission fields.");
 assert.match(driverPermissionsMigration, /allow_custody boolean not null default true/i, "Existing driver custody access must be preserved during migration.");
 assert.match(driverPermissionsMigration, /alter column allow_custody set default false/i, "New driver accounts must default to no custody permission.");
 assert.match(driverPermissionsMigration, /alter column allow_expenses set default false/i, "New driver accounts must default to no expense permission.");
@@ -107,7 +106,7 @@ assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permi
 assert.match(driverPermissionsMigration, /and \(select private\.driver_has_permission\('gps'\)\)/i, "GPS writes must be checked by RLS.");
 assert.match(driverPermissionsMigration, /ended_at is not null or \(select private\.driver_has_permission\('gps'\)\)/i, "Drivers must be able to close an already-open shift after GPS revocation.");
 
-assert.ok(html.includes("sb.rpc('app_save_driver_opening'"), "Opening balances must be saved through one atomic Supabase RPC.");
+assert.ok(appSource.includes("sb.rpc('app_save_driver_opening'"), "Opening balances must be saved through one atomic Supabase RPC.");
 assert.ok(!html.includes("sb.from('driver_openings').upsert"), "Opening balances must not be split across client-side writes.");
 assert.ok(!html.includes("sb.from('opening_expenses').upsert"), "Opening expenses must share the atomic RPC transaction.");
 assert.match(atomicOpeningMigration, /security invoker/i, "Atomic opening RPC must execute with caller privileges.");
