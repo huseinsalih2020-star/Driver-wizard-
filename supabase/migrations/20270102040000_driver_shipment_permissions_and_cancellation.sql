@@ -41,9 +41,19 @@ alter table public.shipments
   add column if not exists canceled_by uuid,
   add column if not exists cancellation_reason text;
 
-alter table public.shipments
-  add constraint shipments_cancellation_reason_length
-  check (cancellation_reason is null or length(btrim(cancellation_reason)) between 3 and 500);
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'shipments_cancellation_reason_length'
+      and conrelid = 'public.shipments'::regclass
+  ) then
+    alter table public.shipments
+      add constraint shipments_cancellation_reason_length
+      check (cancellation_reason is null or length(btrim(cancellation_reason)) between 3 and 500);
+  end if;
+end;
+$$;
 
 -- Drivers can see only their own submitted shipments, which enables a safe
 -- cancellation history without exposing other drivers' records.
